@@ -1,0 +1,552 @@
+"use server";
+
+import path from "node:path";
+import { mkdir as _mkdir, writeFile as _writeFile } from "node:fs/promises";
+
+const fs = { mkdir: _mkdir, writeFile: _writeFile };
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { canManageTasks } from "@/lib/roles";
+import { levelFor } from "@/lib/points";
+import { parseLinks, parseParallels } from "@/lib/taskForm";
+import { notify } from "@/app/actions/social";
+
+async function manager() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!canManageTasks(user.role)) redirect("/tasks?error=forbidden");
+  return user;
+}
+
+async function student() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "STUDENT") redirect("/tasks?error=students-only");
+  return user;
+}
+
+const createSchema = z.object({
+  title: z.string().min(5, "Название — не короче 5 символов").max(140),
+  description: z.string().min(10, "Опишите задачу подробнее").max(2000),
+  categoryId: z.string().min(1, "Выберите категорию"),
+  quantity: z.coerce.number().min(0.5).max(50),
+  slots: z.coerce.number().int().min(1).max(30),
+  location: z.string().max(160).optional(),
+  eventDate: z.string().min(1, "Укажите дату"),
+  deadline: z.string().optional(),
+  linksJson: z.string().max(4000).optional(),
+  parallels: z.string().max(60).optional(),
+  hot: z.boolean().default(false),
+  photoPolicy: z.enum(["NONE", "OPTIONAL", "REQUIRED"]).default("NONE"),
+  needsApproval: z.boolean().default(true),
+  audience: z.string().max(200).optional(),
+  minLevel: z.enum(["0", "100", "300", "600"]).default("0"),
+});
+
+export async function createTaskAction(formData: FormData) {
+  const user = await manager();
+
+  const parsed = createSchema.safeParse({
+    title: String(formData.get("title") || "").trim(),
+    description: String(formData.get("description") || "").trim(),
+    categoryId: String(formData.get("categoryId") || ""),
+    quantity: formData.get("quantity"),
+    slots: formData.get("slots"),
+    location: String(formData.get("location") || "").trim() || undefined,
+    eventDate: String(formData.get("eventDate") || ""),
+    deadline: String(formData.get("deadline") || "").trim() || undefined,
+    linksJson: String(formData.get("linksJson") || "").trim() || undefined,
+    parallels: String(formData.get("parallels") || "").trim() || undefined,
+    hot: formData.get("hot") === "on",
+    photoPolicy: (String(formData.get("photoPolicy") || "NONE") as "NONE" | "OPTIONAL" | "REQUIRED") || "NONE",
+    needsApproval: formData.get("needsApproval") !== "off",
+    audience: String(formData.get("audience") || "").trim() || undefined,
+    minLevel: (String(formData.get("minLevel") || "0") as "0" | "100" | "300" | "600") || "0",
+  });
+  if (!parsed.success) {
+    redirect(`/tasks/new?error=${encodeURIComponent(parsed.error.issues[0]?.message || "Проверьте поля")}`);
+  }
+  const d = parsed.data;
+
+  const category = await prisma.category.findUnique({ where: { id: d.categoryId } });
+  if (!category) redirect("/tasks/new?error=Категория не найдена");
+
+  const eventDate = new Date(d.eventDate);
+  if (Number.isNaN(eventDate.getTime())) redirect("/tasks/new?error=Некорректная дата");
+  const deadline = d.deadline ? new Date(d.deadline) : null;
+
+  const task = await prisma.task.create({
+    data: {
+      title: d.title,
+      description: d.description,
+      categoryId: category.id,
+      points: Math.max(1, Math.round(category.pointsPerUnit * d.quantity)),
+      quantity: d.quantity,
+      unit: category.unitLabel,
+      slots: d.slots,
+      location: d.location,
+      eventDate,
+      deadline,
+      links: parseLinks(d.linksJson),
+      hot: d.hot,
+      // ссылка обязана быть валидной, если её указали
+      photoPolicy: d.photoPolicy,
+      needsApproval: d.needsApproval,
+      audienceParallels: parseParallels(d.parallels),
+      minTotalEarned: Number(d.minLevel) || 0,
+      createdById: user.id,
+      status: "OPEN",
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: { actorId: user.id, action: "TASK_CREATED", entity: "Task", entityId: task.id, meta: { title: task.title } },
+  });
+
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  redirect(`/tasks/${task.id}?ok=created`);
+}
+
+/** Редактирование задания: название, описание, ссылки, условия — без потери истории. */
+export async function updateTaskAction(formData: FormData) {
+  await manager();
+  const taskId = String(formData.get("taskId") || "");
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const linksRaw = String(formData.get("linksJson") || "").trim();
+  const hot = formData.get("hot") === "on";
+  const photoPolicy = String(formData.get("photoPolicy") || "NONE") as "NONE" | "OPTIONAL" | "REQUIRED";
+  const needsApproval = formData.get("needsApproval") !== "off";
+  const parallels = String(formData.get("parallels") || "").trim();
+  const minLevel = Number(String(formData.get("minLevel") || "0")) || 0;
+
+  if (title.length < 5) redirect(`/tasks/${taskId}/edit?error=title`);
+  if (description.length < 10) redirect(`/tasks/${taskId}/edit?error=description`);
+
+  const links = linksRaw.split("\n").map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s));
+
+  await prisma.task.update({
+    where: { id: taskId },
+    data: {
+      title,
+      description,
+      links,
+      hot,
+      photoPolicy,
+      needsApproval,
+      minTotalEarned: minLevel,
+      audienceParallels: parseParallels(parallels),
+    },
+  });
+  await prisma.auditLog.create({ data: { action: "TASK_UPDATED", entity: "Task", entityId: taskId, meta: { title } } });
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/tasks");
+  redirect(`/tasks/${taskId}?ok=updated`);
+}
+
+export async function respondAction(formData: FormData) {
+  const user = await student();
+  const taskId = String(formData.get("taskId") || "");
+  const message = String(formData.get("message") || "").trim().slice(0, 1000);
+
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+    include: { applications: true },
+  });
+  if (!task) redirect("/tasks?error=not-found");
+  if (task.status !== "OPEN") redirect(`/tasks/${taskId}?error=closed`);
+
+  // задание может быть только для конкретных классов и с минимального уровня
+  const parallel = user.className ? parseInt(user.className, 10) : NaN;
+  const inAudience = task.audienceParallels.length === 0 || task.audienceParallels.includes(parallel);
+  if (!inAudience) redirect(`/tasks/${taskId}?error=audience`);
+  if (task.minTotalEarned > 0 && user.totalEarned < task.minTotalEarned) redirect(`/tasks/${taskId}?error=level`);
+
+  const taken = task.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
+  const pending = task.applications.filter((a) => a.status === "PENDING").length;
+  if (taken + pending >= task.slots) redirect(`/tasks/${taskId}?error=full`);
+
+  const existing = task.applications.find((a) => a.studentId === user.id);
+  if (existing && existing.status !== "REJECTED" && existing.status !== "WITHDRAWN") {
+    redirect(`/tasks/${taskId}?error=already`);
+  }
+
+  // Задания без согласования ученик берёт сразу: отклик становится APPROVED.
+  const autoApprove = !task.needsApproval;
+  const autoStatus = autoApprove ? "APPROVED" : "PENDING";
+
+  const application = existing
+    ? await prisma.taskApplication.update({
+        where: { id: existing.id },
+        data: {
+          status: autoStatus,
+          message,
+          note: null,
+          decidedAt: autoApprove ? new Date() : null,
+          decidedById: null,
+          createdAt: new Date(),
+        },
+      })
+    : await prisma.taskApplication.create({
+        data: { taskId, studentId: user.id, message, status: autoStatus, decidedAt: autoApprove ? new Date() : null },
+      });
+
+  if (message) {
+    await prisma.taskMessage.create({
+      data: { applicationId: application.id, authorId: user.id, text: message },
+    });
+  }
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  redirect(`/tasks/${taskId}?ok=${autoApprove ? "taken" : "sent"}`);
+}
+
+/** Ссылка на фото/подтверждение выполнения задания. */
+export async function setProofAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const applicationId = String(formData.get("applicationId") || "");
+  const proofUrl = String(formData.get("proofUrl") || "").trim().slice(0, 500);
+  const taskId = String(formData.get("taskId") || "");
+
+  const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
+  if (!app || app.studentId !== user.id) redirect(`/tasks/${taskId}?error=not-found`);
+  if (app.status !== "APPROVED") redirect(`/tasks/${taskId}?error=proof-not-allowed`);
+
+  if (!proofUrl) redirect(`/tasks/${taskId}?error=proof-required`);
+  if (!/^https?:\/\/.+/i.test(proofUrl)) redirect(`/tasks/${taskId}?error=proof-bad-url`);
+
+  await prisma.taskApplication.update({
+    where: { id: applicationId },
+    data: { proofUrl, proofAt: new Date() },
+  });
+
+  await prisma.taskMessage.create({
+    data: { applicationId, authorId: user.id, text: `Прикрепил подтверждение: ${proofUrl}` },
+  });
+
+  revalidatePath(`/tasks/${taskId}`);
+  redirect(`/tasks/${taskId}?ok=proof`);
+}
+
+export async function withdrawAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const applicationId = String(formData.get("applicationId") || "");
+
+  const app = await prisma.taskApplication.findUnique({ where: { id: applicationId } });
+  if (!app || app.studentId !== user.id || app.status !== "PENDING") redirect("/tasks?error=cannot-withdraw");
+
+  await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "WITHDRAWN" } });
+  revalidatePath(`/tasks/${app.taskId}`);
+  redirect(`/tasks/${app.taskId}?ok=withdrawn`);
+}
+
+
+/** Загружает фото-подтверждение выполнения и сохраняет ссылку на файл. */
+export async function uploadProofAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const applicationId = String(formData.get("applicationId") || "");
+  const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
+  if (!app || app.studentId !== user.id) redirect("/tasks?error=not-found");
+  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-ready`);
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) redirect(`/tasks/${app.taskId}?error=proof-needed`);
+  if (!file.type.startsWith("image/")) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
+  if (file.size > 6 * 1024 * 1024) redirect(`/tasks/${app.taskId}?error=avatar-big`);
+
+  const dir = path.join(process.cwd(), "public", "uploads", "proofs");
+  await fs.mkdir(dir, { recursive: true });
+  const ext = file.type === "image/png" ? "png" : "jpg";
+  const fileName = `${applicationId}-${Date.now()}.${ext}`;
+  await fs.writeFile(path.join(dir, fileName), Buffer.from(await file.arrayBuffer()));
+
+  await prisma.taskApplication.update({
+    where: { id: applicationId },
+    data: { proofUrl: `/uploads/proofs/${fileName}`, proofAt: new Date() },
+  });
+
+  revalidatePath(`/tasks/${app.taskId}`);
+  redirect(`/tasks/${app.taskId}?ok=proof`);
+}
+export async function sendMessageAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const applicationId = String(formData.get("applicationId") || "");
+  const text = String(formData.get("text") || "").trim().slice(0, 1000);
+  if (!text) redirect(`/tasks/${String(formData.get("taskId") || "")}?error=empty-message`);
+
+  const app = await prisma.taskApplication.findUnique({
+    where: { id: applicationId },
+    include: { task: true },
+  });
+  if (!app) redirect("/tasks?error=not-found");
+
+  const isOwner = app.studentId === user.id;
+  const isManager = canManageTasks(user.role);
+  if (!isOwner && !isManager) redirect("/tasks?error=forbidden");
+  if (app.status === "COMPLETED" || app.status === "WITHDRAWN") {
+    redirect(`/tasks/${app.taskId}?error=thread-closed`);
+  }
+
+  await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text } });
+  revalidatePath(`/tasks/${app.taskId}`);
+  redirect(`/tasks/${app.taskId}#app-${applicationId}`);
+}
+
+export async function decideApplicationAction(formData: FormData) {
+  const user = await manager();
+  const applicationId = String(formData.get("applicationId") || "");
+  const decision = String(formData.get("decision") || "");
+  const note = String(formData.get("note") || "").trim().slice(0, 500) || null;
+
+  const app = await prisma.taskApplication.findUnique({
+    where: { id: applicationId },
+    include: { task: { include: { applications: true } }, student: true },
+  });
+  if (!app) redirect("/tasks?error=not-found");
+  if (app.status !== "PENDING") redirect(`/tasks/${app.taskId}?error=already-decided`);
+
+  if (decision === "reject") {
+    await prisma.taskApplication.update({
+      where: { id: applicationId },
+      data: { status: "REJECTED", note, decidedAt: new Date(), decidedById: user.id },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: user.id, action: "TASK_APPLICATION_REJECTED", entity: "TaskApplication", entityId: applicationId },
+    });
+    revalidatePath(`/tasks/${app.taskId}`);
+    redirect(`/tasks/${app.taskId}?ok=rejected`);
+  }
+
+  const taken = app.task.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
+  if (taken >= app.task.slots) redirect(`/tasks/${app.taskId}?error=no-slots`);
+
+  const willBeFull = taken + 1 >= app.task.slots;
+
+  await prisma.$transaction([
+    prisma.taskApplication.update({
+      where: { id: applicationId },
+      data: { status: "APPROVED", note, decidedAt: new Date(), decidedById: user.id },
+    }),
+    ...(willBeFull
+      ? [prisma.task.update({ where: { id: app.taskId }, data: { status: "CLOSED" } })]
+      : []),
+    prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "TASK_APPLICATION_APPROVED",
+        entity: "TaskApplication",
+        entityId: applicationId,
+        meta: { studentId: app.studentId, taskId: app.taskId },
+      },
+    }),
+  ]);
+
+  // Уведомляем ученика сообщением в треде отклика
+  await prisma.taskMessage.create({
+    data: {
+      applicationId,
+      authorId: user.id,
+      text: note
+        ? `Вы назначены на задание. Комментарий: ${note}`
+        : "Вы назначены на задание. Ждём вас — после выполнения начислим курпоинты.",
+    },
+  });
+
+  revalidatePath(`/tasks/${app.taskId}`);
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  redirect(`/tasks/${app.taskId}?ok=approved`);
+}
+
+/** Ученик отправляет выполнение на проверку куратору. */
+export async function submitForReviewAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const applicationId = String(formData.get("applicationId") || "");
+
+  const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
+  if (!app || app.studentId !== user.id) redirect("/tasks?error=not-found");
+  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-ready`);
+
+  // фото приходит прямо вместе с отправкой: сохраняем его перед проверкой
+  const file = formData.get("file");
+  let proofUrl = app.proofUrl;
+  if (file instanceof File && file.size > 0) {
+    if (!file.type.startsWith("image/")) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
+    if (file.size > 6 * 1024 * 1024) redirect(`/tasks/${app.taskId}?error=avatar-big`);
+    const dir = path.join(process.cwd(), "public", "uploads", "proofs");
+    await fs.mkdir(dir, { recursive: true });
+    const ext = file.type === "image/png" ? "png" : "jpg";
+    const fileName = `${applicationId}-${Date.now()}.${ext}`;
+    await fs.writeFile(path.join(dir, fileName), Buffer.from(await file.arrayBuffer()));
+    proofUrl = `/uploads/proofs/${fileName}`;
+  }
+  if (app.task.photoPolicy === "REQUIRED" && !proofUrl) redirect(`/tasks/${app.taskId}?error=proof-needed`);
+
+  await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "SUBMITTED", proofUrl, proofAt: new Date() } });
+  await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text: "Отправил выполнение на проверку." } });
+  await prisma.notification.createMany({
+    data: (await prisma.user.findMany({ where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" }, select: { id: true } })).map((s) => ({
+      userId: s.id,
+      type: "TASK_REVIEW",
+      title: "Задание ждёт проверки",
+      body: `${user.fullName}: ${app.task.title}`,
+      link: `/tasks/${app.taskId}`,
+    })),
+  });
+
+  revalidatePath(`/tasks/${app.taskId}`);
+  redirect(`/tasks/${app.taskId}?ok=submitted`);
+}
+
+export async function completeApplicationAction(formData: FormData) {
+  const user = await manager();
+  const applicationId = String(formData.get("applicationId") || "");
+  const note = String(formData.get("note") || "").trim().slice(0, 500) || null;
+
+  const app = await prisma.taskApplication.findUnique({
+    where: { id: applicationId },
+    include: { task: true, student: true },
+  });
+  if (!app) redirect("/tasks?error=not-found");
+  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
+  if (app.task.photoPolicy === "REQUIRED" && !app.proofUrl) {
+    redirect(`/tasks/${app.taskId}?error=proof-needed`);
+  }
+
+  const nextBalance = app.student.balance + app.task.points;
+  const earned = app.student.totalEarned + app.task.points;
+  const completedAt = new Date();
+  const classSnapshot = app.student.className ?? null;
+
+  await prisma.$transaction([
+    prisma.taskApplication.update({
+      where: { id: applicationId },
+      data: { status: "COMPLETED", completedAt, classSnapshot, note: note ?? app.note },
+    }),
+    prisma.transaction.create({
+      data: {
+        userId: app.studentId,
+        type: "ACCRUAL",
+        amount: app.task.points,
+        balanceAfter: nextBalance,
+        comment: `Задание выполнено: ${app.task.title}`,
+        applicationId,
+        createdById: user.id,
+      },
+    }),
+    prisma.user.update({
+      where: { id: app.studentId },
+      data: { balance: nextBalance, totalEarned: earned, level: levelFor(earned).name },
+    }),
+    prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "TASK_COMPLETED",
+        entity: "TaskApplication",
+        entityId: applicationId,
+        meta: { points: app.task.points, studentId: app.studentId, classSnapshot },
+      },
+    }),
+  ]);
+
+  await prisma.taskMessage.create({
+    data: {
+      applicationId,
+      authorId: user.id,
+      text: `Задание засчитано. Начислено ${app.task.points} КП. Спасибо!`,
+    },
+  });
+
+  revalidatePath(`/tasks/${app.taskId}`);
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  revalidatePath("/rating");
+  redirect(`/tasks/${app.taskId}?ok=completed`);
+}
+
+/**
+ * Ученика согласовали, но он не выполнил задание.
+ * Штраф — 10% от суммы задания (минимум 1 КП), списывается с баланса.
+ */
+export async function markNoShowAction(formData: FormData) {
+  const user = await manager();
+  const applicationId = String(formData.get("applicationId") || "");
+
+  const app = await prisma.taskApplication.findUnique({
+    where: { id: applicationId },
+    include: { task: true, student: true },
+  });
+  if (!app) redirect("/tasks?error=not-found");
+  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
+
+  const penalty = Math.max(1, Math.round(app.task.points * 0.1));
+  const nextBalance = Math.max(0, app.student.balance - penalty);
+
+  await prisma.$transaction([
+    prisma.taskApplication.update({
+      where: { id: applicationId },
+      data: { status: "NO_SHOW", penalty, penaltyAt: new Date(), decidedAt: new Date(), decidedById: user.id },
+    }),
+    prisma.transaction.create({
+      data: {
+        userId: app.studentId,
+        type: "PENALTY",
+        amount: -penalty,
+        balanceAfter: nextBalance,
+        comment: `Штраф за невыполнение: ${app.task.title}`,
+        applicationId,
+        createdById: user.id,
+      },
+    }),
+    prisma.user.update({ where: { id: app.studentId }, data: { balance: nextBalance } }),
+    prisma.auditLog.create({
+      data: { actorId: user.id, action: "TASK_NO_SHOW", entity: "TaskApplication", entityId: applicationId, meta: { penalty } },
+    }),
+  ]);
+
+  await prisma.taskMessage.create({
+    data: { applicationId, authorId: user.id, text: `Задание не выполнено. Штраф: ${penalty} КП.` },
+  });
+
+  revalidatePath(`/tasks/${app.taskId}`);
+  revalidatePath("/dashboard");
+  redirect(`/tasks/${app.taskId}?ok=no-show`);
+}
+
+export async function cancelTaskAction(formData: FormData) {
+  const user = await manager();
+  const taskId = String(formData.get("taskId") || "");
+  const task = await prisma.task.findUnique({ where: { id: taskId }, include: { applications: true } });
+  if (!task) redirect("/tasks?error=not-found");
+
+  await prisma.$transaction([
+    prisma.task.update({ where: { id: taskId }, data: { status: "CANCELLED" } }),
+    prisma.taskApplication.updateMany({
+      where: { taskId, status: "PENDING" },
+      data: { status: "REJECTED", note: "Задание отменено администратором" },
+    }),
+    prisma.auditLog.create({
+      data: { actorId: user.id, action: "TASK_CANCELLED", entity: "Task", entityId: taskId },
+    }),
+  ]);
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/tasks");
+  redirect(`/tasks/${taskId}?ok=cancelled`);
+}

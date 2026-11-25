@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-mist text-ink antialiased;
+  font-family: var(--font-sans);
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl2 border border-brand-100 bg-white shadow-card;
+    min-width: 0;
+  }
+
+  .tap {
+    @apply inline-flex min-h-[32px] items-center;
+  }
+
+  .card-pad {
+    @apply p-4 sm:p-5;
+  }
+
+  .label {
+    @apply mb-1 block text-[13px] font-medium text-brand-800;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-brand-200 bg-white px-3 py-2 text-[14px] text-ink
+      outline-none transition placeholder:text-brand-300
+      focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
+  }
+
+  select.input {
+    @apply appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23173a6b'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  }
+
+  textarea.input {
+    @apply min-h-[92px] resize-y;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold
+      transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:cursor-not-allowed
+      disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900;
+  }
+
+  .btn-accent {
+    @apply bg-accent-500 text-white hover:bg-accent-600 active:bg-accent-700;
+  }
+
+  .btn-ghost {
+    @apply border border-brand-200 bg-white text-brand-800 hover:border-brand-300 hover:bg-brand-50;
+  }
+
+  .btn-danger {
+    @apply border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold;
+  }
+
+  .badge-green {
+    @apply bg-emerald-50 text-emerald-700;
+  }
+
+  .badge-amber {
+    @apply bg-amber-50 text-amber-700;
+  }
+
+  .badge-red {
+    @apply bg-rose-50 text-rose-700;
+  }
+
+  .badge-blue {
+    @apply bg-brand-50 text-brand-700;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-brand-100/90
+      transition hover:bg-white/10 hover:text-white;
+  }
+
+  .nav-link-active {
+    @apply bg-white/15 text-white shadow-inner;
+  }
+
+  .table-base {
+    @apply w-full border-collapse text-sm;
+  }
+
+  .table-base th {
+    @apply border-b border-brand-100 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-brand-500;
+  }
+
+  .table-base td {
+    @apply border-b border-brand-50 px-3 py-2.5 align-middle;
+  }
+
+  .table-base tr:last-child td {
+    @apply border-b-0;
+  }
+}
+
+.coin {
+  background: radial-gradient(circle at 30% 25%, #6bbf70 0%, #008609 55%, #006507 100%);
+  box-shadow: 0 8px 20px -8px rgba(0, 134, 9, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+
+.coin-light {
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #eaf2f7 60%, #cfe1ea 100%);
+  box-shadow: inset 0 0 0 2px rgba(0, 61, 88, 0.12);
+  color: #003d58;
+}
+
+.hero-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.18) 1px, transparent 0);
+  background-size: 22px 22px;
+}

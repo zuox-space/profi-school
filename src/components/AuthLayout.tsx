@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { BrandMark, Logo } from "@/components/Logo";
+import { Icon } from "@/components/Icon";
+
+const points = [
+  { text: "Задания школы — в одном месте, без бумажных списков." },
+  { text: "Куратор подтверждает задание, курпоинты начисляются по матрице ставок." },
+  { text: "КП обмениваются на школьный мерч, музеи и мастер-классы." },
+];
+
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  wide = false,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <div className="relative z-10 hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 p-8 text-white lg:flex">
+        <div className="hero-grid absolute inset-0 opacity-60" />
+        <Link href="/" className="relative">
+          <BrandMark light />
+        </Link>
+
+        
+        <div className="relative">
+          <h2 className="max-w-md text-2xl font-bold leading-tight">
+            Школьный обменник добрых дел на токены
+          </h2>
+          <ul className="mt-6 max-w-md space-y-3 text-sm leading-relaxed text-brand-100">
+            {points.map((p) => (
+              <li key={p.text} className="flex gap-2.5">
+                <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" />
+                <span>{p.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        
+
+        <div className="relative text-xs text-brand-300">
+          © 2026 ГБОУ Школа № 1298 · «Школьные дела»
+        </div>
+      </div>
+
+      <div className="relative flex items-start justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#eef4f7_0%,#ffffff_60%)] px-5 py-10 sm:py-14">
+        {/* тигрёнок выглядывает из-за синей панели на белом фоне */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/tiger-right.png"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute left-0 top-[34%] z-20 hidden w-[270px] max-w-none -translate-x-[12px] select-none drop-shadow-[0_12px_22px_rgba(0,20,35,0.18)] lg:block"
+        />
+        {/* на мобильном — внизу, чтобы не перекрывать форму */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/tiger-right.png"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-0 z-0 w-[190px] max-w-none -translate-x-1/2 select-none opacity-95 lg:hidden"
+        />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -top-24 left-1/2 h-64 w-[560px] -translate-x-1/2 rounded-full bg-brand-100/60 blur-3xl" /></div>
+
+        <div className={`relative mt-auto mb-auto w-full pt-[150px] ${wide ? "max-w-md" : "max-w-sm"} lg:pt-0`}>
+          
+
+
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <Logo size={36} />
+            <div className="text-sm font-bold text-brand-800">Школьные дела · № 1298</div>
+          </div>
+
+          <div className="relative rounded-2xl border border-brand-100 bg-white px-5 pb-5 pt-6 shadow-[0_24px_60px_-24px_rgba(0,61,88,0.35)] ring-1 ring-white/70 sm:px-6">
+            <span className="absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-brand-200 to-transparent" />
+            <h1 className="text-xl font-bold tracking-tight text-brand-900">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-sm text-brand-500">{subtitle}</p>}
+            <div className="mt-5">{children}</div>
+          </div>
+
+          <p className="mt-4 text-center text-[11px] text-brand-400">
+            Школа № 1298 · «Школьные дела» · курпоинты за добрые дела
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

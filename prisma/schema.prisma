@@ -1,0 +1,390 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  CURATOR
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  BLOCKED
+}
+
+enum DeedStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TxType {
+  ACCRUAL
+  SPEND
+  ADJUSTMENT
+  BONUS
+  PENALTY
+}
+
+enum RedemptionStatus {
+  ISSUED
+  USED
+  CANCELLED
+}
+
+enum TaskStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum PhotoPolicy {
+  NONE
+  OPTIONAL
+  REQUIRED
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  COMPLETED
+  /// Ученик приложил подтверждение и ждёт проверки куратора
+  SUBMITTED
+  /// Согласовали, но ученик не выполнил — штраф 10% от суммы задания
+  NO_SHOW
+}
+
+model User {
+  id             String     @id @default(cuid())
+  email          String     @unique
+  passwordHash   String
+  fullName       String
+  avatarUrl      String?
+  role           Role       @default(STUDENT)
+  status         UserStatus @default(PENDING)
+  className      String?
+  position       String?
+  nickname       String?
+  hideFromRating Boolean    @default(false)
+  balance        Int        @default(0)
+  totalEarned    Int        @default(0)
+  level          String     @default("Новичок")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  approvedAt     DateTime?
+  rejectionNote  String?
+  /// true — пароль выдал администратор, при входе нужно сменить
+  mustChangePassword Boolean @default(false)
+  /// Ученик выбыл из школы: статистика за прошлые периоды сохраняется,
+  /// но в текущих списках и рейтинге он не участвует.
+  leftAt         DateTime?
+  leftReason     String?
+
+  /// Внешний идентификатор в школьной БД — для синхронизации с внешней системой
+  externalId String? @unique @map("external_id")
+  /// Идентификатор пользователя в мессенджере MAX (mini app)
+  maxId      String? @unique @map("max_id")
+
+  approvedBy   User?  @relation("UserApprovals", fields: [approvedById], references: [id])
+  approvedById String?
+  approvedUsers User[] @relation("UserApprovals")
+
+  deeds       Deed[]        @relation("DeedAuthor")
+  reviewed    Deed[]        @relation("DeedReviewer")
+  transactions Transaction[] @relation("TxUser")
+  createdTx   Transaction[] @relation("TxCreator")
+  redemptions Redemption[]  @relation("RedemptionUser")
+  issued      Redemption[]  @relation("RedemptionIssuer")
+  auditLogs   AuditLog[]
+  tasks       Task[]        @relation("TaskAuthor")
+  applications TaskApplication[] @relation("TaskApplications")
+  decidedApplications TaskApplication[] @relation("ApplicationDecider")
+  taskMessages TaskMessage[] @relation("TaskMessages")
+
+  classChanges     ClassChange[] @relation("ClassChangeUser")
+  madeClassChanges ClassChange[] @relation("ClassChangeAuthor")
+  notifications    Notification[] @relation("NotificationUser")
+  supportThreads   SupportThread[] @relation("SupportThreadUser")
+
+  @@index([status, role])
+  @@index([className])
+}
+
+/// История переводов ученика из класса в класс.
+/// Пишется при каждом изменении класса сотрудником — чтобы старые дела
+/// и отчёты можно было восстановить даже после перевода ребёнка.
+
+/// Уведомление ученику/сотруднику: назначение, сообщение в чате, поддержка
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("NotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@index([createdAt])
+}
+
+/// Обращение в поддержку: один диалог ученика с кураторами
+model SupportThread {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation("SupportThreadUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @default(now())
+  messages  SupportMessage[]
+
+  @@index([updatedAt])
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  threadId  String
+  thread    SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId  String
+  text      String
+  fromStaff Boolean       @default(false)
+  readAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([threadId, createdAt])
+}
+model ClassChange {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("ClassChangeUser", fields: [userId], references: [id], onDelete: Cascade)
+  fromClass String?
+  toClass   String
+  reason    String?
+  authorId  String?
+  author    User?    @relation("ClassChangeAuthor", fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Уровни участия: настраиваются в админке, порог — суммарно заработанные КП.
+model Level {
+  id             String  @id @default(cuid())
+  name           String
+  icon           String  @default("🌱")
+  minTotalEarned Int
+  isActive       Boolean @default(true)
+  createdAt      DateTime @default(now())
+
+  @@index([minTotalEarned])
+}
+
+model Category {
+  id            String  @id @default(cuid())
+  code          String  @unique
+  title         String
+  unitLabel     String
+  pointsPerUnit Int
+  description   String?
+  icon          String  @default("✨")
+  isActive      Boolean @default(true)
+
+  deeds Deed[]
+  tasks Task[]
+}
+
+model Deed {
+  id          String     @id @default(cuid())
+  authorId    String
+  author      User       @relation("DeedAuthor", fields: [authorId], references: [id])
+  categoryId  String?
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  title       String
+  description String?
+  quantity    Float      @default(1)
+  unit        String     @default("дело")
+  points      Int        @default(0)
+  status      DeedStatus @default(PENDING)
+  photoUrl    String?
+  eventDate   DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+  reviewedById String?
+  reviewedBy   User?     @relation("DeedReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  reviewNote   String?
+
+  /// Класс ученика на момент зачёта дела. Фиксируется при подтверждении,
+  /// поэтому перевод в другой класс не переписывает историю.
+  classSnapshot String?
+  /// Дата и время зачёта — заполняется вместе с classSnapshot.
+  completedAt   DateTime?
+
+  transactions Transaction[]
+
+  @@index([status, createdAt])
+  @@index([authorId])
+  @@index([classSnapshot])
+}
+
+model Transaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation("TxUser", fields: [userId], references: [id])
+  type         TxType
+  amount       Int
+  balanceAfter Int
+  comment      String?
+  deedId       String?
+  deed         Deed?    @relation(fields: [deedId], references: [id])
+  applicationId String?
+  application  TaskApplication? @relation(fields: [applicationId], references: [id])
+  redemptionId String?
+  createdById  String?
+  createdBy    User?    @relation("TxCreator", fields: [createdById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Задание, которое создаёт сотрудник школы: ученики откликаются,
+/// куратор назначает исполнителя и засчитывает выполнение.
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  categoryId  String?
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  points      Int
+  quantity    Float      @default(1)
+  unit        String     @default("дело")
+  slots       Int        @default(1)
+  location    String?
+  eventDate   DateTime
+  deadline    DateTime?
+  status      TaskStatus @default(OPEN)
+  /// Ссылки задания: [{ title, url }]
+  links       Json?
+  /// Задание в блоке «Горячие заказы» — показывается первым у всех учеников
+  hot         Boolean  @default(false)
+  /// Нужно ли приложить фото/подтверждение для зачёта
+  photoPolicy PhotoPolicy @default(NONE)
+  /// true — исполнителя назначает куратор; false — можно брать сразу
+  needsApproval Boolean @default(true)
+  /// Параллели, которым доступно задание (пусто — всем): 1..11
+  audienceParallels Int[] @default([])
+  /// Минимальный суммарно заработанный КП для доступа (0 — без ограничения)
+  minTotalEarned   Int      @default(0)
+  createdById String
+  createdBy   User       @relation("TaskAuthor", fields: [createdById], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  applications TaskApplication[]
+
+  @@index([status, eventDate])
+  @@index([createdById])
+}
+
+model TaskApplication {
+  id           String            @id @default(cuid())
+  taskId       String
+  task         Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User              @relation("TaskApplications", fields: [studentId], references: [id])
+  message      String?
+  status       ApplicationStatus @default(PENDING)
+  note         String?
+  createdAt    DateTime          @default(now())
+  decidedAt    DateTime?
+  decidedById  String?
+  decidedBy    User?             @relation("ApplicationDecider", fields: [decidedById], references: [id])
+  completedAt  DateTime?
+
+  /// Класс ученика на момент зачёта задания — как и у дел, фиксируется навсегда
+  classSnapshot String?
+  /// Ссылка на фото/подтверждение выполнения
+  proofUrl      String?
+  proofAt       DateTime?
+  /// Штраф за невыполнение (списывается с баланса)
+  penalty       Int      @default(0)
+  penaltyAt     DateTime?
+
+  messages     TaskMessage[]
+  transactions Transaction[]
+
+  @@unique([taskId, studentId])
+  @@index([status, createdAt])
+  @@index([studentId])
+}
+
+model TaskMessage {
+  id            String         @id @default(cuid())
+  applicationId String
+  application   TaskApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User           @relation("TaskMessages", fields: [authorId], references: [id])
+  text          String
+  createdAt     DateTime       @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model Award {
+  id          String  @id @default(cuid())
+  title       String
+  description String?
+  price       Int
+  /// Предыдущая цена (если менялась) — показываем перечёркнутой
+  previousPrice Int?
+  stock       Int     @default(10)
+  partner     String?
+  emoji       String  @default("🎁")
+  /// Фото товара (файл в /public/uploads или внешний URL). Если пусто — показываем emoji.
+  imageUrl    String?
+  isActive    Boolean   @default(true)
+  /// Снята с продажи: карточка уходит в архив, история обменов сохраняется
+  archivedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  redemptions Redemption[]
+}
+
+model Redemption {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation("RedemptionUser", fields: [userId], references: [id])
+  awardId     String
+  award       Award            @relation(fields: [awardId], references: [id])
+  price       Int
+  code        String           @unique
+  status      RedemptionStatus @default(ISSUED)
+  createdAt   DateTime         @default(now())
+  issuedById  String?
+  issuedBy    User?            @relation("RedemptionIssuer", fields: [issuedById], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.npmcache
+proxy.log
+proxy.err
+shots
+*.tsbuildinfo
+next-env.d.ts
