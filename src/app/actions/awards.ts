@@ -4,11 +4,25 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { NotEnoughPointsError, spendPoints } from "@/lib/services/points";
 
+/** Код получения награды: КП-XXXXX, без похожих символов (0/O, 1/I). */
 function code() {
-  return "КП-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 5; i += 1) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return `КП-${out}`;
 }
 
+/** Внутренние ошибки: нужны, чтобы откатить транзакцию и показать понятный текст. */
+class OutOfStockError extends Error {}
+
+/**
+ * Обмен курпоинтов на награду.
+ * Деньги списываются атомарно: списание проходит только если на балансе хватает
+ * (updateMany с условием balance >= price), поэтому параллельные запросы
+ * не могут увести баланс в минус и выдать награду дважды.
+ */
 export async function redeemAction(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -16,41 +30,47 @@ export async function redeemAction(formData: FormData) {
 
   const awardId = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id: awardId } });
-  if (!award || !award.isActive) redirect("/marketplace?error=award-unavailable");
+  if (!award || !award.isActive || award.archivedAt) redirect("/marketplace?error=award-unavailable");
   if (award.stock <= 0) redirect("/marketplace?error=out-of-stock");
+  if (user.balance < award.price) redirect("/marketplace?error=not-enough");
 
-  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-  if (fresh.balance < award.price) redirect("/marketplace?error=not-enough");
+  try {
+    await prisma.$transaction(async (tx) => {
+      const stock = await tx.award.updateMany({
+        where: { id: award.id, stock: { gt: 0 } },
+        data: { stock: { decrement: 1 } },
+      });
+      if (stock.count === 0) throw new OutOfStockError();
 
-  const nextBalance = fresh.balance - award.price;
+      const redemption = await tx.redemption.create({
+        data: { userId: user.id, awardId: award.id, price: award.price, code: code(), status: "ISSUED" },
+      });
 
-  await prisma.$transaction([
-    prisma.redemption.create({
-      data: {
-        userId: fresh.id,
-        awardId: award.id,
-        price: award.price,
-        code: code(),
-        status: "ISSUED",
-      },
-    }),
-    prisma.transaction.create({
-      data: {
-        userId: fresh.id,
-        type: "SPEND",
-        amount: -award.price,
-        balanceAfter: nextBalance,
+      await spendPoints(tx, {
+        userId: user.id,
+        amount: award.price,
         comment: `Обмен на награду: ${award.title}`,
-      },
-    }),
-    prisma.user.update({ where: { id: fresh.id }, data: { balance: nextBalance } }),
-    prisma.award.update({ where: { id: award.id }, data: { stock: { decrement: 1 } } }),
-    prisma.auditLog.create({
-      data: { actorId: fresh.id, action: "AWARD_REDEEMED", entity: "Award", entityId: award.id, meta: { price: award.price } },
-    }),
-  ]);
+        redemptionId: redemption.id,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "AWARD_REDEEMED",
+          entity: "Award",
+          entityId: award.id,
+          meta: { price: award.price, redemptionId: redemption.id },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof NotEnoughPointsError) redirect("/marketplace?error=not-enough");
+    if (error instanceof OutOfStockError) redirect("/marketplace?error=out-of-stock");
+    throw error;
+  }
 
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
+  revalidatePath("/my-awards");
   redirect("/marketplace?ok=redeemed");
 }

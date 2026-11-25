@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isStaff } from "@/lib/roles";
 import { levelFor } from "@/lib/points";
 import { normalizeClassName } from "@/lib/classes";
 import { saveUploadedImage } from "@/lib/uploads";
@@ -12,10 +12,18 @@ import type { Role } from "@prisma/client";
 
 const ROLES: Role[] = ["STUDENT", "CURATOR", "ADMIN"];
 
-async function guard() {
+async function guardAdmin() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!isAdmin(user.role)) redirect("/dashboard?error=forbidden");
+  return user;
+}
+
+/** Куратору доступны награды и выдача кодов, но не роли, блокировки и ставки. */
+async function guardStaff() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!isStaff(user.role)) redirect("/dashboard?error=forbidden");
   return user;
 }
 
@@ -60,7 +68,7 @@ async function changeClass(params: {
 }
 
 export async function approveUserAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const roleInput = String(formData.get("role") || "") as Role | "";
   const fullName = String(formData.get("fullName") || "").trim();
@@ -108,7 +116,7 @@ export async function approveUserAction(formData: FormData) {
 }
 
 export async function rejectUserAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const note = String(formData.get("note") || "").trim() || "Заявка отклонена администратором";
   const target = await prisma.user.findUnique({ where: { id } });
@@ -125,7 +133,7 @@ export async function rejectUserAction(formData: FormData) {
 }
 
 export async function setRoleAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const role = String(formData.get("role") || "") as Role;
   if (id === admin.id) redirect("/admin/users?error=self-role");
@@ -144,7 +152,7 @@ export async function setRoleAction(formData: FormData) {
 
 /** Редактирование профиля ученика/сотрудника: ФИО, класс, должность, привязки. */
 export async function updateUserAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const fullName = String(formData.get("fullName") || "").trim();
   const classInput = String(formData.get("className") || "").trim();
@@ -187,7 +195,7 @@ export async function updateUserAction(formData: FormData) {
 
 /** Отметить ученика выбывшим из школы. История и статистика за прошлые периоды сохраняются. */
 export async function markStudentLeftAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const reason = String(formData.get("reason") || "").trim() || "Выбыл из школы";
   const back = formData.get("back") === "1";
@@ -216,7 +224,7 @@ export async function markStudentLeftAction(formData: FormData) {
 }
 
 export async function blockUserAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const action = String(formData.get("action") || "");
   if (id === admin.id) redirect("/admin/users?error=self-block");
@@ -229,7 +237,7 @@ export async function blockUserAction(formData: FormData) {
 }
 
 export async function adjustPointsAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const amount = Number(formData.get("amount"));
   const comment = String(formData.get("comment") || "").trim() || "Корректировка администратора";
@@ -268,7 +276,7 @@ export async function adjustPointsAction(formData: FormData) {
 }
 
 export async function saveRateAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const id = String(formData.get("categoryId") || "");
   const points = Number(formData.get("pointsPerUnit"));
   const isActive = formData.get("isActive") === "on";
@@ -284,7 +292,7 @@ export async function saveRateAction(formData: FormData) {
 
 /** Новая категория (ставка) начисления. */
 export async function createCategoryAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const title = String(formData.get("title") || "").trim();
   const code = String(formData.get("code") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
   const pointsPerUnit = Number(formData.get("pointsPerUnit"));
@@ -303,7 +311,7 @@ export async function createCategoryAction(formData: FormData) {
 
 /** Уровень: создание или обновление порога. */
 export async function saveLevelAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const id = String(formData.get("levelId") || "");
   const name = String(formData.get("name") || "").trim();
   const icon = String(formData.get("icon") || "🌱").trim().slice(0, 4);
@@ -323,7 +331,7 @@ export async function saveLevelAction(formData: FormData) {
 }
 
 export async function createAwardAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const title = String(formData.get("title") || "").trim();
   const price = Number(formData.get("price"));
   const stock = Number(formData.get("stock"));
@@ -348,7 +356,7 @@ export async function createAwardAction(formData: FormData) {
 
 /** Выдача награды по коду: куратор вводит код, видит товар и ученика, подтверждает выдачу. */
 export async function issueRedemptionAction(formData: FormData) {
-  const admin = await guard();
+  const admin = await guardAdmin();
   const code = String(formData.get("code") || "").trim().toUpperCase();
   if (!code) redirect("/admin/redemptions?error=code-required");
 
@@ -383,7 +391,7 @@ export async function issueRedemptionAction(formData: FormData) {
 
 /** Поиск кода без выдачи (предпросмотр). */
 export async function lookupRedemptionAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const code = String(formData.get("code") || "").trim().toUpperCase();
   if (!code) redirect("/admin/redemptions?error=code-required");
   redirect(`/admin/redemptions?code=${encodeURIComponent(code)}`);
@@ -391,7 +399,7 @@ export async function lookupRedemptionAction(formData: FormData) {
 
 /** Редактирование награды: фото, название, описание, цена (старая цена сохраняется). */
 export async function updateAwardAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) redirect("/admin/awards?error=not-found");
@@ -431,7 +439,7 @@ export async function updateAwardAction(formData: FormData) {
 
 /** Снять награду с продажи: архив, остаток 0. Купленные награды у учеников остаются. */
 export async function archiveAwardAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) redirect("/marketplace?error=not-found");
@@ -445,7 +453,7 @@ export async function archiveAwardAction(formData: FormData) {
 
 /** Вернуть награду на витрину. */
 export async function restoreAwardAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const id = String(formData.get("awardId") || "");
   await prisma.award.update({ where: { id }, data: { archivedAt: null, isActive: true } });
   await prisma.auditLog.create({ data: { action: "AWARD_RESTORED", entity: "Award", entityId: id } });
@@ -455,7 +463,7 @@ export async function restoreAwardAction(formData: FormData) {
 }
 
 export async function toggleAwardAction(formData: FormData) {
-  await guard();
+  await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) redirect("/admin/awards?error=not-found");

@@ -33,3 +33,25 @@ export async function saveUploadedImage(file: File): Promise<string | null> {
 
   return `/uploads/${name}`;
 }
+
+
+/**
+ * Фото-подтверждение выполнения: кладём ВНЕ public, чтобы файл нельзя было
+ * открыть без сессии. Отдаётся через /api/proofs/[name] с проверкой прав.
+ */
+export async function saveProofImage(file: File): Promise<string | null> {
+  if (!file || file.size === 0) return null;
+  if (file.size > 6 * 1024 * 1024) return null;
+
+  const ext = ALLOWED.get(file.type);
+  if (!ext) return null;
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const name = `${randomUUID()}.${ext}`;
+  const dir = path.join(process.cwd(), "storage", "proofs");
+
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, name), buffer);
+
+  return `/api/proofs/${name}`;
+}

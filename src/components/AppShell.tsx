@@ -4,7 +4,7 @@ import { BrandMark, Logo } from "@/components/Logo";
 import { Coin, Icon, type IconName } from "@/components/Icon";
 import { prisma } from "@/lib/db";
 import { logoutAction } from "@/app/actions/auth";
-import { ROLE_LABEL, canVerify, isAdmin } from "@/lib/roles";
+import { ROLE_LABEL, canIssue, canVerify, isAdmin } from "@/lib/roles";
 import { formatPoints } from "@/lib/points";
 import { getLevels, levelForWith } from "@/lib/levels";
 
@@ -81,7 +81,7 @@ export async function AppShell({
                     <Icon name="gift" className="h-3.5 w-3.5 opacity-70" /> Мои награды
                   </Link>
                 )}
-                {isAdmin(user.role) && (
+                {canIssue(user.role) && (
                   <>
     
                     <Link href="/admin/redemptions" className={`flex min-h-[32px] items-center gap-2 rounded-md px-3 py-1 text-[12.5px] transition ${active === "/admin/redemptions" ? "bg-white/15 font-medium text-white" : "text-brand-200 hover:bg-white/10 hover:text-white"}`}>

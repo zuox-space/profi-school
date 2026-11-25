@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { isStaff } from "@/lib/roles";
+import { rateLimit } from "@/lib/rate-limit";
 
 /** Уведомление сотрудникам/ученику. */
 export async function notify(userId: string, type: string, title: string, body: string, link?: string) {
@@ -30,6 +31,9 @@ async function threadFor(userId: string) {
 
 export async function sendSupportMessageAction(formData: FormData) {
   const user = await requireUser();
+  if (!rateLimit(`chat:${user.id}`, 12, 60_000).ok) {
+    redirect(isStaff(user.role) ? "/admin/support?error=rate-limited" : "/support?error=rate-limited");
+  }
   const text = String(formData.get("text") || "").trim().slice(0, 1000);
   if (!text) redirect(isStaff(user.role) ? "/admin/support?error=empty" : "/support?error=empty");
 

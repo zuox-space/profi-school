@@ -9,6 +9,7 @@ import { ChatForm } from "@/components/ChatForm";
 import { HelpModal } from "@/components/HelpModal";
 import { ExpandableText } from "@/components/ExpandableText";
 import { ProofUploader } from "@/components/ProofUploader";
+import { LiveRefresh } from "@/components/LiveRefresh";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { canManageTasks, ROLE_LABEL } from "@/lib/roles";
 import { APPLICATION_STATUS_HINT, APPLICATION_STATUS_LABEL, applicationTone, freeSlots, STAFF_APPLICATION_LABEL, TASK_STATUS_LABEL } from "@/lib/tasks";
@@ -392,6 +393,7 @@ export default async function TaskPage({
           )}
         </div>
       </div>
+      <LiveRefresh intervalMs={5000} />
     </AppShell>
   );
 }

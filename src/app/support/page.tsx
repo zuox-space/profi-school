@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/points";
 import { isStaff } from "@/lib/roles";
 import { sendSupportMessageAction } from "@/app/actions/social";
 import { ChatForm } from "@/components/ChatForm";
+import { LiveRefresh } from "@/components/LiveRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +97,7 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
           )}
         </div>
       </div>
+      <LiveRefresh intervalMs={5000} />
     </AppShell>
   );
 }

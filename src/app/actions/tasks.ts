@@ -9,6 +9,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { getLevels, levelForWith } from "@/lib/levels";
+import { saveProofImage } from "@/lib/uploads";
+import { rateLimit } from "@/lib/rate-limit";
+import { AlreadyProcessedError, accrueForApplication, chargePenalty } from "@/lib/services/points";
+
+/** Внутренняя ошибка: заявку уже обработал параллельный запрос. */
+class AlreadyRewardedError extends Error {}
+
 import { getCurrentUser } from "@/lib/auth";
 import { canManageTasks } from "@/lib/roles";
 import { levelFor } from "@/lib/points";
@@ -264,24 +272,24 @@ export async function uploadProofAction(formData: FormData) {
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) redirect(`/tasks/${app.taskId}?error=proof-needed`);
-  if (!file.type.startsWith("image/")) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
-  if (file.size > 6 * 1024 * 1024) redirect(`/tasks/${app.taskId}?error=avatar-big`);
 
-  const dir = path.join(process.cwd(), "public", "uploads", "proofs");
-  await fs.mkdir(dir, { recursive: true });
-  const ext = file.type === "image/png" ? "png" : "jpg";
-  const fileName = `${applicationId}-${Date.now()}.${ext}`;
-  await fs.writeFile(path.join(dir, fileName), Buffer.from(await file.arrayBuffer()));
+  const proofUrl = await saveProofImage(file);
+  if (!proofUrl) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
 
   await prisma.taskApplication.update({
     where: { id: applicationId },
-    data: { proofUrl: `/uploads/proofs/${fileName}`, proofAt: new Date() },
+    data: { proofUrl, proofAt: new Date() },
   });
 
   revalidatePath(`/tasks/${app.taskId}`);
   redirect(`/tasks/${app.taskId}?ok=proof`);
 }
 export async function sendMessageAction(formData: FormData) {
+  const current = await getCurrentUser();
+  if (current && !rateLimit(`chat:${current.id}`, 12, 60_000).ok) {
+    redirect("/support?error=rate-limited");
+  }
+
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -387,14 +395,9 @@ export async function submitForReviewAction(formData: FormData) {
   const file = formData.get("file");
   let proofUrl = app.proofUrl;
   if (file instanceof File && file.size > 0) {
-    if (!file.type.startsWith("image/")) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
-    if (file.size > 6 * 1024 * 1024) redirect(`/tasks/${app.taskId}?error=avatar-big`);
-    const dir = path.join(process.cwd(), "public", "uploads", "proofs");
-    await fs.mkdir(dir, { recursive: true });
-    const ext = file.type === "image/png" ? "png" : "jpg";
-    const fileName = `${applicationId}-${Date.now()}.${ext}`;
-    await fs.writeFile(path.join(dir, fileName), Buffer.from(await file.arrayBuffer()));
-    proofUrl = `/uploads/proofs/${fileName}`;
+    const saved = await saveProofImage(file);
+    if (!saved) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
+    proofUrl = saved;
   }
   if (app.task.photoPolicy === "REQUIRED" && !proofUrl) redirect(`/tasks/${app.taskId}?error=proof-needed`);
 
@@ -424,52 +427,48 @@ export async function completeApplicationAction(formData: FormData) {
     include: { task: true, student: true },
   });
   if (!app) redirect("/tasks?error=not-found");
-  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
+  if (app.status === "COMPLETED") redirect(`/tasks/${app.taskId}?error=already-reviewed`);
+  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
   if (app.task.photoPolicy === "REQUIRED" && !app.proofUrl) {
     redirect(`/tasks/${app.taskId}?error=proof-needed`);
   }
 
-  const nextBalance = app.student.balance + app.task.points;
-  const earned = app.student.totalEarned + app.task.points;
   const completedAt = new Date();
   const classSnapshot = app.student.className ?? null;
+  const points = app.task.points;
+  const levels = await getLevels();
 
-  await prisma.$transaction([
-    prisma.taskApplication.update({
-      where: { id: applicationId },
-      data: { status: "COMPLETED", completedAt, classSnapshot, note: note ?? app.note },
-    }),
-    prisma.transaction.create({
-      data: {
-        userId: app.studentId,
-        type: "ACCRUAL",
-        amount: app.task.points,
-        balanceAfter: nextBalance,
-        comment: `Задание выполнено: ${app.task.title}`,
+  try {
+    await prisma.$transaction(async (tx) => {
+      await accrueForApplication(tx, {
         applicationId,
-        createdById: user.id,
-      },
-    }),
-    prisma.user.update({
-      where: { id: app.studentId },
-      data: { balance: nextBalance, totalEarned: earned, level: levelFor(earned).name },
-    }),
-    prisma.auditLog.create({
-      data: {
+        points,
         actorId: user.id,
-        action: "TASK_COMPLETED",
-        entity: "TaskApplication",
-        entityId: applicationId,
-        meta: { points: app.task.points, studentId: app.studentId, classSnapshot },
-      },
-    }),
-  ]);
+        levelName: levelForWith(app.student.totalEarned + points, levels).name,
+        note: note ?? app.note,
+        classSnapshot,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "TASK_COMPLETED",
+          entity: "TaskApplication",
+          entityId: applicationId,
+          meta: { points, studentId: app.studentId, classSnapshot },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof AlreadyProcessedError) redirect(`/tasks/${app.taskId}?error=already-reviewed`);
+    throw error;
+  }
 
   await prisma.taskMessage.create({
     data: {
       applicationId,
       authorId: user.id,
-      text: `Задание засчитано. Начислено ${app.task.points} КП. Спасибо!`,
+      text: `Задание засчитано. Начислено ${points} КП. Спасибо!`,
     },
   });
 
@@ -480,10 +479,6 @@ export async function completeApplicationAction(formData: FormData) {
   redirect(`/tasks/${app.taskId}?ok=completed`);
 }
 
-/**
- * Ученика согласовали, но он не выполнил задание.
- * Штраф — 10% от суммы задания (минимум 1 КП), списывается с баланса.
- */
 export async function markNoShowAction(formData: FormData) {
   const user = await manager();
   const applicationId = String(formData.get("applicationId") || "");
@@ -493,35 +488,43 @@ export async function markNoShowAction(formData: FormData) {
     include: { task: true, student: true },
   });
   if (!app) redirect("/tasks?error=not-found");
-  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
+  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
 
   const penalty = Math.max(1, Math.round(app.task.points * 0.1));
-  const nextBalance = Math.max(0, app.student.balance - penalty);
 
-  await prisma.$transaction([
-    prisma.taskApplication.update({
-      where: { id: applicationId },
-      data: { status: "NO_SHOW", penalty, penaltyAt: new Date(), decidedAt: new Date(), decidedById: user.id },
-    }),
-    prisma.transaction.create({
-      data: {
-        userId: app.studentId,
-        type: "PENALTY",
-        amount: -penalty,
-        balanceAfter: nextBalance,
-        comment: `Штраф за невыполнение: ${app.task.title}`,
+  try {
+    await prisma.$transaction(async (tx) => {
+      const moved = await tx.taskApplication.updateMany({
+        where: { id: applicationId, status: { in: ["APPROVED", "SUBMITTED"] } },
+        data: { status: "NO_SHOW", penalty, penaltyAt: new Date(), decidedAt: new Date(), decidedById: user.id },
+      });
+      if (moved.count === 0) throw new AlreadyProcessedError("already decided");
+
+      const { charged } = await chargePenalty(tx, {
         applicationId,
-        createdById: user.id,
-      },
-    }),
-    prisma.user.update({ where: { id: app.studentId }, data: { balance: nextBalance } }),
-    prisma.auditLog.create({
-      data: { actorId: user.id, action: "TASK_NO_SHOW", entity: "TaskApplication", entityId: applicationId, meta: { penalty } },
-    }),
-  ]);
+        userId: app.studentId,
+        penalty,
+        actorId: user.id,
+        title: app.task.title,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "TASK_NO_SHOW",
+          entity: "TaskApplication",
+          entityId: applicationId,
+          meta: { penalty, charged, studentId: app.studentId },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof AlreadyProcessedError) redirect(`/tasks/${app.taskId}?error=already-decided`);
+    throw error;
+  }
 
   await prisma.taskMessage.create({
-    data: { applicationId, authorId: user.id, text: `Задание не выполнено. Штраф: ${penalty} КП.` },
+    data: { applicationId, authorId: user.id, text: `Отмечено, что задание не выполнено. Списано ${penalty} КП.` },
   });
 
   revalidatePath(`/tasks/${app.taskId}`);

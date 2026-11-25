@@ -18,7 +18,12 @@
     "check:pwa": "node scripts/pwa-check.mjs",
     "check:max": "tsx scripts/max-check.ts",
     "check:responsive": "node scripts/responsive.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "db:constraints": "prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma",
+    "test:unit": "node --import tsx --test tests/unit/rate-limit.test.ts tests/unit/levels.test.ts",
+    "test:integration": "node --import tsx --test tests/integration/money.test.ts",
+    "test": "pnpm test:unit && pnpm test:integration",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/client": "6.1.0",
@@ -27,6 +32,7 @@
     "next": "14.2.21",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "zod": "3.24.1"
   },

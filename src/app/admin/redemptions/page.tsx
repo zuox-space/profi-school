@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/session";
+import { requireAnyRole } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Alert } from "@/components/ui";
 import { AdminAlerts } from "@/components/AdminNav";
@@ -20,7 +20,7 @@ export default async function AdminRedemptionsPage({
 }: {
   searchParams: { code?: string; ok?: string; error?: string };
 }) {
-  const admin = await requireAdmin();
+  const admin = await requireAnyRole(["CURATOR", "ADMIN"]);
   const code = (searchParams.code || "").trim().toUpperCase();
 
   const [pendingCount, redemption, recent] = await Promise.all([

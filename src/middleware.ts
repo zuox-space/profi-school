@@ -7,18 +7,24 @@ const REFRESH_TTL = 60 * 60 * 24 * 30;
 
 const encoder = new TextEncoder();
 
+function secretKey() {
+  const value = process.env.AUTH_SECRET;
+  if (!value) throw new Error("AUTH_SECRET is not configured");
+  return encoder.encode(value);
+}
+
 async function sign(payload: { sub: string; role: string; type: string }, ttl: number) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
     .setExpirationTime(`${ttl}s`)
-    .sign(encoder.encode(process.env.AUTH_SECRET || ""));
+    .sign(secretKey());
 }
 
 async function verify(token: string, type: "access" | "refresh") {
   try {
-    const { payload } = await jwtVerify(token, encoder.encode(process.env.AUTH_SECRET || ""));
+    const { payload } = await jwtVerify(token, secretKey());
     if (!payload.sub || payload.type !== type) return null;
     return { sub: payload.sub as string, role: String(payload.role || "") };
   } catch {
@@ -28,6 +34,16 @@ async function verify(token: string, type: "access" | "refresh") {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Без AUTH_SECRET сессию проверить нельзя — не пускаем в приватные разделы
+  // вместо того, чтобы молча принимать токены с пустым ключом.
+  if (!process.env.AUTH_SECRET && pathname !== "/api/auth/refresh") {
+    const failUrl = req.nextUrl.clone();
+    failUrl.pathname = "/login";
+    failUrl.searchParams.set("error", "server");
+    return NextResponse.redirect(failUrl);
+  }
+
 
   // публичный эндпоинт обновления токенов
   if (pathname === "/api/auth/refresh") return NextResponse.next();

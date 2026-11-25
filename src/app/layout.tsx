@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { Suspense } from "react";
 import { FlashToasts } from "@/components/FlashToasts";
 import Script from "next/script";
 import "./globals.css";
@@ -45,7 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ru">
       <body>
         {children}
-          <FlashToasts />
+          <Suspense fallback={null}>
+            <FlashToasts />
+          </Suspense>
           <Toaster position="top-right" richColors closeButton duration={4500} />
         {/*
           В dev service worker кэширует чанки Next по постоянным адресам и после правок
