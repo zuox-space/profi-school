@@ -1,12 +1,29 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isAdmin, canVerify } from "@/lib/roles";
+import { isAdmin, canVerify, isStaff } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 
 /** Сводка для дашборда: используется в тестах и внешних виджетах. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  // Агрегаты по всей школе — только сотрудникам (куратор/админ).
+  // Ученик получает лишь свои показатели, чтобы не раскрывать данные других.
+  if (!isStaff(user.role)) {
+    const [ownAwards, ownApplications] = await Promise.all([
+      prisma.redemption.count({ where: { userId: user.id } }),
+      prisma.taskApplication.count({ where: { studentId: user.id } }),
+    ]);
+    return NextResponse.json({
+      viewer: { role: user.role, canVerify: false, isAdmin: false },
+      balance: user.balance,
+      totalEarned: user.totalEarned,
+      level: user.level,
+      redemptions: ownAwards,
+      applications: ownApplications,
+    });
+  }
 
   const [students, deeds, pending, points, awards] = await Promise.all([
     prisma.user.count({ where: { role: "STUDENT", status: "ACTIVE" } }),
