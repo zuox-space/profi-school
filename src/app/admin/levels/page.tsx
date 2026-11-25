@@ -23,21 +23,21 @@ export default async function AdminLevelsPage({ searchParams }: { searchParams: 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-2.5">
           {levels.map((l) => (
-            <form key={l.id} action={saveLevelAction} className="card flex flex-wrap items-end gap-3 p-4">
+            <form key={l.id} action={saveLevelAction} className="card grid grid-cols-2 items-end gap-3 p-4 sm:flex sm:flex-wrap">
               <input type="hidden" name="levelId" value={l.id} />
-              <div className="w-14">
+              <div className="w-full sm:w-14">
                 <label className="label text-xs">Иконка</label>
                 <input name="icon" defaultValue={l.icon} maxLength={4} className="input py-1.5 text-center text-[13px]" />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="col-span-2 min-w-0 sm:flex-1">
                 <label className="label text-xs">Название</label>
                 <input name="name" defaultValue={l.name} className="input py-1.5 text-[13px]" />
               </div>
-              <div className="w-28">
+              <div className="w-full sm:w-28">
                 <label className="label text-xs">От КП</label>
                 <input name="minTotalEarned" type="number" min="0" defaultValue={l.minTotalEarned} className="input py-1.5 text-[13px]" />
               </div>
-              <button className="btn btn-ghost mb-0.5 min-h-[32px] px-3 py-1.5 text-xs">сохранить</button>
+              <button className="btn btn-ghost col-span-2 mb-0.5 min-h-[34px] w-full px-3 py-1.5 text-xs sm:col-span-1 sm:w-auto">сохранить</button>
             </form>
           ))}
         </div>

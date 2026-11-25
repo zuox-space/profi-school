@@ -56,7 +56,9 @@ Playwright (puppeteer-core, Edge headless), изолированный конт�
 | Админ: `/admin/users`, `/admin/staff`, `/admin/categories`, `/admin/levels`, `/admin/redemptions`, `/reports` | ✅ 200 |
 | `/api/proofs/test.png` без сессии | ✅ **401** |
 | Заголовки ответа | ✅ CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS |
-| Ошибки JS в консоли на всех проверенных экранах | ✅ 0 |
+| Ошибки JS в консоли на всех проверенных экранах | ✅ 0 (после правки CSP: `st.max.ru` разрешён) |
+| Визуальный проход 12 экранов × 3 роли | ✅ скриншоты `shots/audit2_*`, `shots/audit3_*` |
+| Горизонтальный скролл, 6 размеров экрана | ✅ 0 страниц (`pnpm check:responsive`) |
 
 ## Скриншоты (папка `shots/`)
 

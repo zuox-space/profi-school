@@ -65,7 +65,7 @@ export function AuthLayout({
           aria-hidden
           className="pointer-events-none absolute left-1/2 top-0 z-0 w-[190px] max-w-none -translate-x-1/2 select-none opacity-95 lg:hidden"
         />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -top-24 left-1/2 h-64 w-[560px] -translate-x-1/2 rounded-full bg-brand-100/60 blur-3xl" /></div>
+        <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -top-24 left-1/2 h-64 w-[min(560px,100%)] -translate-x-1/2 rounded-full bg-brand-100/60 blur-3xl" /></div>
 
         <div className={`relative mt-auto mb-auto w-full pt-[150px] ${wide ? "max-w-md" : "max-w-sm"} lg:pt-0`}>
           
@@ -83,7 +83,7 @@ export function AuthLayout({
             <div className="mt-5">{children}</div>
           </div>
 
-          <p className="mt-4 text-center text-[11px] text-brand-400">
+          <p className="mt-4 text-center text-[12px] text-brand-400">
             Школа № 1298 · «Школьные дела» · курпоинты за добрые дела
           </p>
         </div>
