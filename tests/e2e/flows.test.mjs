@@ -3,6 +3,9 @@ import test, { after, before } from "node:test";
 import { PrismaClient } from "@prisma/client";
 import { BASE, lastToast, launch, loginAs, text, visit } from "./helpers.mjs";
 
+// dev-сервер на https использует самоподписанный сертификат — разрешаем fetch к нему
+if (BASE.startsWith("https:")) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+
 const prisma = new PrismaClient();
 const suffix = () => Math.random().toString(36).slice(2, 8);
 
@@ -280,6 +283,8 @@ test("поддержка: сотрудник отправляет сообщен
   const admin = await loginAs(browser, "admin");
   await visit(admin.page, "/support");
   await admin.page.waitForSelector('input[name="text"], textarea[name="text"]', { timeout: 20_000 });
+  // ждём гидратацию формы: до неё клик отправляет нативный POST и страница перезагружается
+  await new Promise((r) => setTimeout(r, 1500));
 
   await admin.page.evaluate(() => { window.__noReloadMarker = 42; });
   const field = await admin.page.$('input[name="text"], textarea[name="text"]');
@@ -372,6 +377,40 @@ test("выдача наград: очередь «купил, но не забр
 
   await prisma.redemption.delete({ where: { id: redemption.id } });
   await admin.close();
+});
+
+test("история выполнения: ученик видит карточки завершённых заданий", async () => {
+  const student = await loginAs(browser, "student");
+  assert.equal(await visit(student.page, "/my-history"), "/my-history");
+
+  const ui = await student.page.evaluate(() => ({
+    title: document.querySelector("h1")?.innerText,
+    cards: document.querySelectorAll("article").length,
+    stats: [...document.querySelectorAll(".card")].map((c) => c.innerText).slice(0, 4).join(" | "),
+    hasPoints: /\+\d[\d\s]* КП/.test(document.body.innerText),
+    hasDuration: /сделано за/.test(document.body.innerText),
+    tabs: [...document.querySelectorAll('a[href^="/my-history"]')].map((a) => a.innerText.replace(/\n/g, " ")),
+  }));
+
+  assert.equal(ui.title, "История выполнения");
+  assert.ok(ui.cards > 0, `карточек в истории: ${ui.cards}`);
+  assert.ok(ui.stats.includes("Завершено заданий"), "есть сводка");
+  assert.ok(ui.hasPoints, "видно начисленные КП");
+  assert.ok(ui.hasDuration, "видно, за сколько справился");
+  assert.ok(ui.tabs.some((t) => t.startsWith("Завершено")), "есть вкладка «Завершено»");
+
+  // вкладка «Завершено» фильтрует карточки
+  await visit(student.page, "/my-history?tab=completed");
+  const completedOnly = await student.page.evaluate(() => ({
+    cards: document.querySelectorAll("article").length,
+    allCompleted: [...document.querySelectorAll("article")].every((a) => a.innerText.includes("Завершено")),
+  }));
+  assert.ok(completedOnly.cards > 0 && completedOnly.allCompleted, "во вкладке только завершённые");
+  await student.close();
+
+  const curator = await loginAs(browser, "curator");
+  assert.ok((await visit(curator.page, "/my-history")).startsWith("/applications"), "сотрудника уводим в разбор откликов");
+  await curator.close();
 });
 
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {

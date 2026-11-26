@@ -35,9 +35,14 @@ export default async function MyApplicationsPage() {
             : "Здесь появятся все задания, на которые вы откликнулись."
         }
         action={
-          <Link href="/tasks" className="btn btn-ghost">
-            К заданиям
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/my-history" className="btn btn-ghost">
+              История выполнения
+            </Link>
+            <Link href="/tasks" className="btn btn-ghost">
+              К заданиям
+            </Link>
+          </div>
         }
       />
 

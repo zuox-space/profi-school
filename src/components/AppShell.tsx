@@ -26,6 +26,7 @@ export async function AppShell({
     { href: "/dashboard", label: "Кабинет", icon: "home", show: true },
     { href: "/tasks", label: "Задания школы", icon: "clipboard", show: true },
     { href: "/applications", label: "Отклики", icon: "users", show: canVerify(user.role) },
+    { href: "/my-history", label: "История выполнения", icon: "chart", show: user.role === "STUDENT" },
   ];
   const items = allItems.filter((i) => i.show);
 

@@ -68,8 +68,9 @@ export async function sendSupportMessageAction(formData: FormData) {
   }
 
   revalidatePath("/support");
+  // Без redirect: страница перерисуется после revalidate, а браузер не делает полную
+  // перезагрузку (раньше ?thread=... вызывал именно её).
   revalidatePath("/support");
-  redirect(staff ? `/support?thread=${thread.id}` : "/support");
 }
 
 export async function markSupportReadAction(formData: FormData) {

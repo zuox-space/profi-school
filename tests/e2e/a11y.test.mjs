@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { launch, loginAs, visit } from "./helpers.mjs";
+import { BASE, launch, loginAs, visit } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const axePath = require.resolve("axe-core/axe.min.js");
@@ -42,6 +42,7 @@ const SCREENS = [
   { role: "student", path: "/marketplace", name: "маркетплейс" },
   { role: "student", path: "/profile", name: "профиль" },
   { role: "curator", path: "/dashboard", name: "кабинет куратора" },
+  { role: "student", path: "/my-history", name: "история выполнения" },
   { role: "curator", path: "/applications", name: "разбор откликов" },
   { role: "admin", path: "/admin/users", name: "пользователи (админ)" },
 ];
@@ -72,7 +73,7 @@ test("a11y: страница входа — нет critical-нарушений",
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  await page.goto(`${process.env.E2E_BASE || "http://127.0.0.1:3000"}/login`, { waitUntil: "networkidle2" });
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
 
   const violations = await audit(page);
   const critical = violations.filter((v) => v.impact === "critical");
