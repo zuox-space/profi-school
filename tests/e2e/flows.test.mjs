@@ -129,6 +129,8 @@ test("магазин: обмен списывает курпоинты, выда
   const s = await loginAs(browser, "student");
   await visit(s.page, "/marketplace");
 
+  // ждём, пока витрина отрисуется (dev-сервер может компилировать страницу)
+  await s.page.waitForSelector(`input[name="awardId"][value="${award.id}"]`, { timeout: 20_000 });
   const available = await s.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.innerText.trim() === "Обменять"));
   assert.ok(available, "для доступной награды есть кнопка «Обменять»");
 
@@ -173,6 +175,7 @@ test("магазин: при нехватке курпоинтов кнопки 
   const s = await loginAs(browser, "student");
   await visit(s.page, "/marketplace");
 
+  await s.page.waitForSelector(`input[name="awardId"][value="${award.id}"]`, { timeout: 20_000 }).catch(() => null);
   const state = await s.page.evaluate((awardId) => {
     const form = [...document.querySelectorAll("form")].find((f) => f.querySelector(`input[name="awardId"][value="${awardId}"]`));
     return { hasForm: Boolean(form), body: document.body.innerText };
