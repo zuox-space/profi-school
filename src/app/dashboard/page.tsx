@@ -134,10 +134,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                     <span className="sr-only">Открыть рейтинг</span>
                   </div>
                 </Link>
-                <div className="p-3">
+                <Link href="/my-applications" className="block p-3 hover:bg-brand-50/60">
                   <div className="text-xs text-brand-400">Откликов</div>
                   <div className="text-base font-bold text-brand-900">{myApplications.length}</div>
-                </div>
+                </Link>
               </div>
             </div>
           ) : (
@@ -148,7 +148,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                   <div className="text-[11px] leading-tight text-brand-400">Открытых заданий</div>
                   <div className="text-base font-bold text-brand-900">{tasksCount}</div>
                 </Link>
-                <Link href="/tasks" className="rounded-lg border border-brand-100 px-3 py-2 hover:border-brand-300">
+                <Link href="/applications?status=pending" className="rounded-lg border border-brand-100 px-3 py-2 hover:border-brand-300">
                   <div className="text-[11px] leading-tight text-brand-400">Откликов ждут</div>
                   <div className="text-base font-bold text-amber-600">{pendingApplications.length}</div>
                 </Link>
