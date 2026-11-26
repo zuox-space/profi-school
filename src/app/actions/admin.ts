@@ -517,3 +517,33 @@ export async function deleteLevelCharacterAction(formData: FormData) {
   revalidatePath("/dashboard");
   redirect("/admin/levels?ok=level");
 }
+
+
+/** Выдача награды из списка «ждут выдачи» — по id, а не по коду. */
+export async function issueRedemptionByIdAction(formData: FormData) {
+  const admin = await guardAdmin();
+  const id = String(formData.get("redemptionId") || "");
+  if (!id) redirect("/admin/redemptions?error=not-found");
+
+  const redemption = await prisma.redemption.findUnique({ where: { id }, include: { award: true } });
+  if (!redemption) redirect("/admin/redemptions?error=not-found");
+  if (redemption.status === "USED") redirect("/admin/redemptions?error=already-used");
+  if (redemption.status === "CANCELLED") redirect("/admin/redemptions?error=cancelled");
+
+  await prisma.$transaction([
+    prisma.redemption.update({ where: { id }, data: { status: "USED", issuedById: admin.id } }),
+    prisma.auditLog.create({
+      data: {
+        actorId: admin.id,
+        action: "AWARD_ISSUED",
+        entity: "Redemption",
+        entityId: id,
+        meta: { code: redemption.code, award: redemption.award.title, userId: redemption.userId },
+      },
+    }),
+  ]);
+
+  revalidatePath("/admin/redemptions");
+  revalidatePath("/marketplace");
+  redirect("/admin/redemptions?ok=issued");
+}

@@ -325,6 +325,55 @@ test("уровни: админ настраивает фото персонаж�
   await student.close();
 });
 
+test("выдача наград: очередь «купил, но не забрал» и подтверждение выдачи", async () => {
+  const award = await makeAward({ price: 50, stock: 1, titlePrefix: "E2E выдача" });
+  const redemption = await prisma.redemption.create({
+    data: { userId: seededStudent.id, awardId: award.id, price: 50, code: `КП-E2E${suffix().toUpperCase().slice(0, 3)}`, status: "ISSUED" },
+  });
+
+  const admin = await loginAs(browser, "admin");
+  assert.equal(await visit(admin.page, "/admin/redemptions"), "/admin/redemptions");
+
+  const queue = await admin.page.evaluate((code) => {
+    const row = [...document.querySelectorAll(".card")].find((c) => c.innerText.includes(code));
+    return {
+      tabs: [...document.querySelectorAll('a[href^="/admin/redemptions?tab="]')].map((a) => a.innerText.replace(/\n/g, " ")),
+      row: row ? row.innerText.replace(/\n/g, " | ") : null,
+      hasIssue: row ? [...row.querySelectorAll("button")].some((b) => b.innerText.trim() === "Выдать") : false,
+    };
+  }, redemption.code);
+
+  assert.ok(queue.row, "покупка видна в очереди");
+  assert.ok(queue.row.includes("Иванов Иван"), "в строке есть ученик");
+  assert.ok(queue.row.includes("обмен"), "в строке есть дата обмена");
+  assert.equal(queue.hasIssue, true, "есть кнопка «Выдать»");
+
+  const clicked = await admin.page.evaluate((code) => {
+    const row = [...document.querySelectorAll(".card")].find((c) => c.innerText.includes(code));
+    const form = row?.querySelector("form");
+    const button = form?.querySelector("button");
+    if (!button) return false;
+    button.click();
+    return true;
+  }, redemption.code);
+  assert.equal(clicked, true);
+  await new Promise((r) => setTimeout(r, 3500));
+
+  const fresh = await prisma.redemption.findUniqueOrThrow({ where: { id: redemption.id } });
+  assert.equal(fresh.status, "USED", "покупка закрыта выдачей");
+  assert.ok(fresh.issuedById, "записан сотрудник, который выдал");
+
+  await visit(admin.page, "/admin/redemptions?tab=issued");
+  const issuedRow = await admin.page.evaluate((code) => {
+    const row = [...document.querySelectorAll(".card > div")].find((d) => d.innerText.includes(code));
+    return row ? row.innerText.replace(/\n/g, " | ") : null;
+  }, redemption.code);
+  assert.ok(issuedRow && issuedRow.includes("выдал"), "во вкладке «Выдано» видно, кто выдал");
+
+  await prisma.redemption.delete({ where: { id: redemption.id } });
+  await admin.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");
