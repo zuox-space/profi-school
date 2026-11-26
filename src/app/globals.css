@@ -135,3 +135,38 @@ body {
   background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.18) 1px, transparent 0);
   background-size: 22px 22px;
 }
+
+/* Скроллбары: невидимые в меню (.scroll-hidden), тонкие светлые в чатах (.scroll-slim) */
+/* Светлый вариант — для панелей на белом фоне (чаты, списки) */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 61, 88, 0.18) transparent;
+}
+.scroll-slim::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: rgba(0, 61, 88, 0.16);
+  border-radius: 999px;
+}
+.scroll-slim:hover::-webkit-scrollbar-thumb {
+  background: rgba(0, 61, 88, 0.32);
+}
+/* Невидимый скроллбар с мягким затуханием по краям (боковое меню) */
+.scroll-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-hidden::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.nav-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 16px), transparent 100%);
+}

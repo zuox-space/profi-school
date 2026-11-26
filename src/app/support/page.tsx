@@ -69,7 +69,7 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
 
               </div>
 
-              <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+              <div className="scroll-slim flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
                 {messages.length === 0 && <div className="text-xs text-brand-400">Напишите первое сообщение — куратор увидит его в поддержке.</div>}
                 {messages.map((m) => {
                   const mine = staff ? m.fromStaff : !m.fromStaff;

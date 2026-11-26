@@ -57,7 +57,7 @@ export async function AppShell({
             <BrandMark light />
           </Link>
 
-          <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+          <nav className="scroll-hidden nav-fade flex flex-1 flex-col gap-0.5 overflow-y-auto">
             <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-300">Основное</div>
             {items.map((item) => (
               <Link key={item.href} href={item.href} className={`nav-link ${active === item.href ? "nav-link-active" : ""}`}>
