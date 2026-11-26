@@ -195,7 +195,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
             <div className="card">
               <div className="flex items-center justify-between border-b border-brand-50 px-4 py-2.5">
                 <div className="text-sm font-semibold text-brand-900">Ждут решения</div>
-                <Link href="/my-applications" className="tap text-xs font-semibold text-brand-600 hover:underline">
+                <Link href="/applications" className="tap text-xs font-semibold text-brand-600 hover:underline">
                   все отклики
                 </Link>
               </div>

@@ -208,6 +208,42 @@ test("кросс-роль: ученик и куратор не попадают 
   await admin.close();
 });
 
+test("разбор откликов: сотрудник видит очередь, ученик туда не попадает", async () => {
+  const admin = await loginAs(browser, "admin");
+  assert.equal(await visit(admin.page, "/applications"), "/applications");
+  const body = await text(admin.page);
+  assert.ok(body.includes("Разбор откликов"), "заголовок страницы разбора");
+  assert.ok(body.includes("Очередь"), "есть вкладки статусов");
+  assert.ok(await admin.page.evaluate(() => Boolean(document.querySelector('aside a[href="/applications"]'))), "пункт меню «Отклики»");
+  await admin.close();
+
+  const student = await loginAs(browser, "student");
+  assert.ok((await visit(student.page, "/applications")).startsWith("/dashboard"), "ученика редиректит на кабинет");
+  assert.equal(await student.page.evaluate(() => Boolean(document.querySelector('aside a[href="/applications"]'))), false);
+  await student.close();
+});
+
+test("поддержка: сотрудник отправляет сообщение без перезагрузки страницы", async () => {
+  const admin = await loginAs(browser, "admin");
+  await visit(admin.page, "/support");
+  await admin.page.waitForSelector('input[name="text"], textarea[name="text"]', { timeout: 20_000 });
+
+  await admin.page.evaluate(() => { window.__noReloadMarker = 42; });
+  const field = await admin.page.$('input[name="text"], textarea[name="text"]');
+  await field.type("E2E: проверка отправки без перезагрузки");
+  await admin.page.evaluate(() => {
+    const form = [...document.querySelectorAll("form")].find((f) => f.querySelector('input[name="text"], textarea[name="text"]'));
+    form?.querySelector("button")?.click();
+  });
+  await new Promise((r) => setTimeout(r, 4000));
+
+  const survived = await admin.page.evaluate(() => window.__noReloadMarker === 42);
+  assert.equal(survived, true, "страница не перезагрузилась (маркер window сохранился)");
+  assert.ok(admin.page.url().includes("/support"), "остались на странице поддержки");
+
+  await admin.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { isStaff } from "@/lib/roles";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui";
 import { formatDate, formatPoints } from "@/lib/points";
@@ -11,6 +13,8 @@ export const dynamic = "force-dynamic";
 /** Все отклики ученика на задания школы. */
 export default async function MyApplicationsPage() {
   const user = await requireUser();
+  // сотруднику здесь нечего смотреть — ему нужен разбор всех откликов
+  if (isStaff(user.role)) redirect("/applications");
 
   const applications = await prisma.taskApplication.findMany({
     where: { studentId: user.id },

@@ -32,10 +32,10 @@ async function threadFor(userId: string) {
 export async function sendSupportMessageAction(formData: FormData) {
   const user = await requireUser();
   if (!rateLimit(`chat:${user.id}`, 12, 60_000).ok) {
-    redirect(isStaff(user.role) ? "/admin/support?error=rate-limited" : "/support?error=rate-limited");
+    redirect(`/support?error=rate-limited`);
   }
   const text = String(formData.get("text") || "").trim().slice(0, 1000);
-  if (!text) redirect(isStaff(user.role) ? "/admin/support?error=empty" : "/support?error=empty");
+  if (!text) redirect("/support?error=empty");
 
   const staff = isStaff(user.role);
   const threadId = String(formData.get("threadId") || "");
@@ -43,7 +43,7 @@ export async function sendSupportMessageAction(formData: FormData) {
     ? await prisma.supportThread.findUnique({ where: { id: threadId } })
     : await threadFor(user.id);
 
-  if (!thread) redirect("/admin/support?error=not-found");
+  if (!thread) redirect("/support?error=not-found");
 
   await prisma.supportMessage.create({
     data: { threadId: thread.id, authorId: user.id, text, fromStaff: staff, readAt: staff ? null : new Date() },
@@ -61,15 +61,15 @@ export async function sendSupportMessageAction(formData: FormData) {
           type: "SUPPORT",
           title: "Новое сообщение в поддержку",
           body: `${user.fullName}: ${text.slice(0, 120)}`,
-          link: `/admin/support?thread=${thread.id}`,
+          link: `/support?thread=${thread.id}`,
         })),
       });
     }
   }
 
   revalidatePath("/support");
-  revalidatePath("/admin/support");
-  redirect(staff ? `/admin/support?thread=${thread.id}` : "/support");
+  revalidatePath("/support");
+  redirect(staff ? `/support?thread=${thread.id}` : "/support");
 }
 
 export async function markSupportReadAction(formData: FormData) {
@@ -81,5 +81,5 @@ export async function markSupportReadAction(formData: FormData) {
     data: { readAt: new Date() },
   });
   revalidatePath("/support");
-  revalidatePath("/admin/support");
+  revalidatePath("/support");
 }

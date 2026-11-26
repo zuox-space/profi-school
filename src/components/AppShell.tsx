@@ -25,6 +25,7 @@ export async function AppShell({
   const allItems: NavItem[] = [
     { href: "/dashboard", label: "Кабинет", icon: "home", show: true },
     { href: "/tasks", label: "Задания школы", icon: "clipboard", show: true },
+    { href: "/applications", label: "Отклики", icon: "users", show: canVerify(user.role) },
   ];
   const items = allItems.filter((i) => i.show);
 
