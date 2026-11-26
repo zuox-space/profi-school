@@ -16,7 +16,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: { ok?: string; error?: string; q?: string; from?: string; to?: string; status?: string; cat?: string };
+  searchParams: { ok?: string; error?: string; q?: string; from?: string; to?: string; status?: string; cat?: string; cs?: string; ce?: string };
 }) {
   const user = await requireUser();
   const isStudent = user.role === "STUDENT";
@@ -27,6 +27,9 @@ export default async function TasksPage({
   const to = searchParams.to ? new Date(`${searchParams.to}T23:59:59`) : null;
   const status = searchParams.status || "";
   const categoryId = searchParams.cat || "";
+  // когда задание создали впервые (только для сотрудников)
+  const createdFrom = isManager && searchParams.cs ? new Date(`${searchParams.cs}T00:00:00`) : null;
+  const createdTo = isManager && searchParams.ce ? new Date(`${searchParams.ce}T23:59:59`) : null;
 
   const [tasks, myApplications, categories] = await Promise.all([
     prisma.task.findMany({
@@ -46,6 +49,9 @@ export default async function TasksPage({
         ...(from || to
           ? { eventDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
           : {}),
+        ...(createdFrom || createdTo
+          ? { createdAt: { ...(createdFrom ? { gte: createdFrom } : {}), ...(createdTo ? { lte: createdTo } : {}) } }
+          : {}),
       },
       include: { category: true, createdBy: true, applications: true },
       orderBy: [{ hot: "desc" }, { eventDate: "asc" }],
@@ -63,7 +69,7 @@ export default async function TasksPage({
 
   const myApplicationByTask = new Map(myApplications.map((a) => [a.taskId, a]));
   const pendingTotal = tasks.reduce((acc, t) => acc + t.applications.filter((a) => a.status === "PENDING").length, 0);
-  const filtered = Boolean(q || from || to || status || categoryId);
+  const filtered = Boolean(q || from || to || status || categoryId || createdFrom || createdTo);
 
   return (
     <AppShell user={user} active="/tasks">
@@ -110,6 +116,34 @@ export default async function TasksPage({
             <input id="to" name="to" type="date" defaultValue={searchParams.to || ""} className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5" />
           </div>
         </div>
+        {isManager && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
+            <div className="min-w-0">
+              <label className="label whitespace-nowrap text-xs" htmlFor="cs">
+                Создано с
+              </label>
+              <input
+                id="cs"
+                name="cs"
+                type="date"
+                defaultValue={searchParams.cs || ""}
+                className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5"
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="label whitespace-nowrap text-xs" htmlFor="ce">
+                Создано по
+              </label>
+              <input
+                id="ce"
+                name="ce"
+                type="date"
+                defaultValue={searchParams.ce || ""}
+                className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5"
+              />
+            </div>
+          </div>
+        )}
         <div className="min-w-0">
           <label className="label whitespace-nowrap text-xs" htmlFor="cat">
             Категория
@@ -192,6 +226,7 @@ export default async function TasksPage({
 
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-brand-400">
                       <span>{formatDate(t.eventDate)}</span>
+                      {isManager && <span>· создано {formatDate(t.createdAt)}</span>}
                       {t.location && <span>· {t.location}</span>}
                       <span>· свободно {free} из {t.slots}</span>
                     </div>
