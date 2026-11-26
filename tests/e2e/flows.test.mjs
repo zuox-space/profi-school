@@ -297,6 +297,34 @@ test("поддержка: сотрудник отправляет сообщен
   await admin.close();
 });
 
+test("уровни: админ настраивает фото персонажей по классам", async () => {
+  const prismaClient = (await import("@prisma/client")).PrismaClient;
+  const db = new prismaClient();
+
+  const admin = await loginAs(browser, "admin");
+  assert.equal(await visit(admin.page, "/admin/levels"), "/admin/levels");
+  const page = await admin.page.evaluate(() => ({
+    section: document.body.innerText.includes("Персонажи по классам"),
+    levelSelect: Boolean(document.querySelector('select[name="levelId"]')),
+    classFrom: Boolean(document.querySelector('input[name="classFrom"]')),
+    classTo: Boolean(document.querySelector('input[name="classTo"]')),
+    fileInput: Boolean(document.querySelector('input[type="file"]')),
+    rows: [...document.querySelectorAll("section .card")].filter((c) => /классы \d+–\d+/.test(c.innerText)).length,
+  }));
+  assert.equal(page.section, true, "есть блок настройки персонажей");
+  assert.equal(page.levelSelect && page.classFrom && page.classTo && page.fileInput, true, "есть форма: уровень, классы, фото");
+  assert.ok(page.rows >= 3, `есть строки настроек: ${page.rows}`);
+
+  const total = await db.levelCharacter.count();
+  assert.ok(total >= 3, "в БД есть привязки фото к уровням");
+  await db.$disconnect();
+  await admin.close();
+
+  const student = await loginAs(browser, "student");
+  assert.ok((await visit(student.page, "/admin/levels")).startsWith("/dashboard"), "ученику настройки недоступны");
+  await student.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

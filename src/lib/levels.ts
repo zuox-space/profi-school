@@ -11,6 +11,7 @@ export const getLevels = cache(async (): Promise<LevelRow[]> => {
   const rows = await prisma.level.findMany({ where: { isActive: true }, orderBy: { minTotalEarned: "asc" } });
   if (rows.length === 0) return DEFAULT_LEVELS;
   return rows.map((r, i) => ({
+    id: r.id,
     name: r.name,
     icon: r.icon,
     min: r.minTotalEarned,

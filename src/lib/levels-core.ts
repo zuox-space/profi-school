@@ -1,6 +1,6 @@
 /** Чистая математика уровней — без зависимостей от Next.js, чтобы её можно было тестировать. */
 
-export type LevelRow = { name: string; icon: string; min: number; next: number | null };
+export type LevelRow = { id?: string; name: string; icon: string; min: number; next: number | null };
 
 export const DEFAULT_LEVELS: LevelRow[] = [
   { name: "Новичок", icon: "🌱", min: 0, next: 1000 },

@@ -83,6 +83,7 @@ erDiagram
   AWARD ||--o{ REDEMPTION : "покупки"
   REDEMPTION ||--o| TRANSACTION : "списание"
   LEVEL ||--o{ USER : "уровень (по totalEarned)"
+  LEVEL ||--o{ LEVELCHARACTER : "фото персонажей"
 ```
 
 Ключевые инварианты (БД):

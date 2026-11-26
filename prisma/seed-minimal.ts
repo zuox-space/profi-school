@@ -169,3 +169,24 @@ main()
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());
+// --- персонажи уровней: фото по классам (тигр 1–3, черепаха 4–6, крокодил 7–11) ---
+const seededLevels = await prisma.level.findMany({ orderBy: { minTotalEarned: "asc" } });
+const defaultKinds = [
+  { from: 1, to: 3, kind: "tiger" },
+  { from: 4, to: 6, kind: "turtle" },
+  { from: 7, to: 11, kind: "croc" },
+];
+for (const [index, level] of seededLevels.entries()) {
+  if (index > 3) continue; // «Легенда школы» — корона
+  const slot = index < 1 ? 1 : index;
+  for (const kind of defaultKinds) {
+    const exists = await prisma.levelCharacter.findFirst({
+      where: { levelId: level.id, classFrom: kind.from, classTo: kind.to },
+    });
+    if (!exists) {
+      await prisma.levelCharacter.create({
+        data: { levelId: level.id, classFrom: kind.from, classTo: kind.to, imageUrl: `/characters/${kind.kind}-${slot}.png` },
+      });
+    }
+  }
+}

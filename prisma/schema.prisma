@@ -188,6 +188,8 @@ model Level {
   createdAt      DateTime @default(now())
 
   @@index([minTotalEarned])
+
+  characters   LevelCharacter[]
 }
 
 model Category {
@@ -387,4 +389,16 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+/// Фото персонажа для уровня и диапазона классов: 1–3 тигр, 4–6 черепаха и т.п.
+model LevelCharacter {
+  id        String   @id @default(cuid())
+  levelId   String
+  level     Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  classFrom Int
+  classTo   Int
+  imageUrl  String
+  createdAt DateTime @default(now())
+
+  @@index([classFrom, classTo])
 }

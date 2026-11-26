@@ -1,12 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { characterImage } from "@/lib/characters";
+import { characterImage, pickLevelCharacter, type LevelCharacterRow } from "@/lib/characters";
 
-type Level = { name: string; icon: string; min: number; next: number | null };
+type Level = { id?: string; name: string; icon: string; min: number; next: number | null };
 
 /** Кнопка «Показать уровни» с матрицей уровней в модальном окне. */
-export function LevelsModal({ levels, current, className }: { levels: Level[]; current: string; className?: string | null }) {
+export function LevelsModal({
+  levels,
+  current,
+  className,
+  characters = [],
+}: {
+  levels: Level[];
+  current: string;
+  className?: string | null;
+  characters?: LevelCharacterRow[];
+}) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
 
@@ -56,15 +66,19 @@ export function LevelsModal({ levels, current, className }: { levels: Level[]; c
                   >
                     {i === 4 ? (
                       <span className="text-lg">👑</span>
-                    ) : characterImage(className, i) ? (
+                    ) : (pickLevelCharacter(characters, l.id, className) ?? characterImage(className, i)) ? (
                       <button
                         type="button"
-                        onClick={() => setPreview(characterImage(className, i) as string)}
+                        onClick={() => setPreview((pickLevelCharacter(characters, l.id, className) ?? characterImage(className, i)) as string)}
                         className="shrink-0 rounded-lg p-0.5 transition hover:bg-brand-50"
                         aria-label="Показать персонажа"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={characterImage(className, i) as string} alt="" className="h-[62px] w-[62px] object-contain sm:h-[78px] sm:w-[78px]" />
+                        <img
+                          src={(pickLevelCharacter(characters, l.id, className) ?? characterImage(className, i)) as string}
+                          alt=""
+                          className="h-[62px] w-[62px] object-contain sm:h-[78px] sm:w-[78px]"
+                        />
                       </button>
                     ) : (
                       <span className="text-lg">{l.icon}</span>

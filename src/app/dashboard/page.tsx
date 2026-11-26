@@ -6,6 +6,7 @@ import { Alert, EmptyState } from "@/components/ui";
 import { Coin, Icon } from "@/components/Icon";
 import { LevelsModal } from "@/components/LevelsModal";
 import { characterImage } from "@/lib/characters";
+import { characterForUser, getLevelCharacters } from "@/lib/level-characters";
 import { formatPoints, formatDate } from "@/lib/points";
 import { getLevels, levelProgressWith } from "@/lib/levels";
 import { canManageTasks, isAdmin, ROLE_LABEL } from "@/lib/roles";
@@ -59,7 +60,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   const levels = await getLevels();
   const progress = levelProgressWith(user.totalEarned, levels);
   const levelIndex = levels.findIndex((l) => l.name === progress.level.name);
-  const hero = characterImage(user.className, levelIndex);
+  const levelCharacters = await getLevelCharacters();
+  const configuredHero = await characterForUser(progress.level.id, user.className);
+  const hero = configuredHero ?? characterImage(user.className, levelIndex);
 
   return (
     <AppShell user={user} active="/dashboard">
@@ -108,7 +111,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                   <div className="text-[11px] leading-snug text-brand-100">
                     <span className="whitespace-nowrap">{progress.level.icon} {progress.level.name}</span>
                   </div>
-                  <LevelsModal levels={levels} current={progress.level.name} className={user.className} />
+                  <LevelsModal levels={levels} current={progress.level.name} className={user.className} characters={levelCharacters} />
                 </div>
 
                 <div className="relative mt-1 flex justify-between gap-2 text-[10px] font-medium text-brand-100/90">
