@@ -9,17 +9,15 @@ import { ChatForm } from "@/components/ChatForm";
 import { HelpModal } from "@/components/HelpModal";
 import { ExpandableText } from "@/components/ExpandableText";
 import { ProofUploader } from "@/components/ProofUploader";
+import { ApplicationThread } from "@/components/ApplicationThread";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { canManageTasks, ROLE_LABEL } from "@/lib/roles";
 import { APPLICATION_STATUS_HINT, APPLICATION_STATUS_LABEL, applicationTone, freeSlots, STAFF_APPLICATION_LABEL, TASK_STATUS_LABEL } from "@/lib/tasks";
 import {
   cancelTaskAction,
-  completeApplicationAction,
-  decideApplicationAction,
   respondAction,
   sendMessageAction,
-  markNoShowAction,
   setProofAction,
   withdrawAction,
   submitForReviewAction,
@@ -266,7 +264,7 @@ export default async function TaskPage({
                   )}
 
 
-                  <Thread application={myApplication} canWrite={myApplication.status !== "COMPLETED" && myApplication.status !== "WITHDRAWN"} taskId={task.id} userId={user.id} />
+                  <ApplicationThread application={myApplication} canWrite={myApplication.status !== "COMPLETED" && myApplication.status !== "WITHDRAWN"} taskId={task.id} userId={user.id} />
                 </div>
               ) : task.status === "OPEN" && free > 0 ? (
                 <form action={respondAction} className="space-y-3">
@@ -331,54 +329,14 @@ export default async function TaskPage({
 
                       {a.message && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-700">{a.message}</p>}
 
-                      <Thread application={a} canWrite={a.status !== "COMPLETED" && a.status !== "WITHDRAWN"} taskId={task.id} userId={user.id} compact />
 
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                        {a.status === "PENDING" && (
-                          <>
-                            <form action={decideApplicationAction} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                              <input type="hidden" name="applicationId" value={a.id} />
-                              <input type="hidden" name="decision" value="approve" />
-                              <input name="note" className="input min-w-0 flex-1 py-1.5 text-[13px]" placeholder="Комментарий для ученика" />
-                              <button className="btn btn-primary w-full shrink-0 px-3 py-1.5 text-xs sm:w-auto">Назначить</button>
-                            </form>
-                            <form action={decideApplicationAction} className="shrink-0">
-                              <input type="hidden" name="applicationId" value={a.id} />
-                              <input type="hidden" name="decision" value="reject" />
-                              <input type="hidden" name="note" value="Отклик не подошёл" />
-                              <button className="btn btn-danger w-full px-3 py-1.5 text-xs sm:w-auto">Отклонить</button>
-                            </form>
-                          </>
-                        )}
-
-                        {(a.status === "APPROVED" || a.status === "SUBMITTED") && (
-                          <form action={markNoShowAction}>
-                            <input type="hidden" name="applicationId" value={a.id} />
-                            <button className="btn btn-ghost w-full px-3 py-1.5 text-xs text-rose-600 sm:w-auto">Не выполнил · −10%</button>
-                          </form>
-                        )}
-
-                        {a.status === "SUBMITTED" && (
-                          <form action={completeApplicationAction} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                            <input type="hidden" name="applicationId" value={a.id} />
-                            <input name="note" className="input min-w-0 flex-1 py-1.5 text-[13px]" placeholder="Комментарий (необязательно)" />
-                            <button className="btn btn-accent w-full shrink-0 whitespace-nowrap px-3 py-1.5 text-xs sm:w-auto">
-                              Засчитать · +{formatPoints(task.points)} КП
-                            </button>
-                          </form>
-                        )}
-
-                        {a.status === "APPROVED" && (
-                          <span className="text-[11px] text-brand-400">
-                            Ждём выполнение: засчитать можно после того, как ученик отправит фото на проверку.
-                          </span>
-                        )}
-
-                        {a.status === "COMPLETED" && (
-                          <span className="text-xs font-semibold text-accent-600">
-                            Начислено {formatPoints(task.points)} КП · {a.completedAt ? formatDate(a.completedAt) : ""}
-                          </span>
-                        )}
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href={`/applications/${a.id}`}
+                          className="btn btn-ghost px-3 py-1.5 text-[12px]"
+                        >
+                          Открыть отклик и чат
+                        </Link>
                       </div>
                     </div>
                   ))}
@@ -413,75 +371,3 @@ function Mini({ label, value }: { label: string; value: string }) {
   );
 }
 
-type ThreadApplication = {
-  id: string;
-  messages: { id: string; text: string; createdAt: Date; authorId: string; author: { fullName: string; role: string } }[];
-};
-
-function Thread({
-  application,
-  canWrite,
-  taskId,
-  userId,
-  compact = false,
-}: {
-  application: ThreadApplication;
-  canWrite: boolean;
-  taskId: string;
-  userId: string;
-  compact?: boolean;
-}) {
-  return (
-    <div className={compact ? "mt-3" : "mt-4"}>
-      <div className="mb-1.5 flex items-center justify-between text-xs text-brand-400">
-        <span className="font-semibold uppercase tracking-wide">Чат с куратором</span>
-        {application.messages.length > 0 && <span>{application.messages.length} сообщ.</span>}
-      </div>
-
-      <div className="flex max-h-[280px] flex-col gap-2 overflow-y-auto rounded-xl border border-brand-100 bg-brand-50/40 p-2.5">
-        {application.messages.length === 0 && (
-          <div className="py-3 text-center text-xs text-brand-400">Сообщений пока нет — напишите первым.</div>
-        )}
-        {application.messages.map((m) => {
-          const mine = m.authorId === userId;
-          const staff = m.author.role !== "STUDENT";
-          return (
-            <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug ${
-                  mine
-                    ? "rounded-br-sm bg-brand-700 text-white"
-                    : staff
-                      ? "rounded-bl-sm bg-white text-brand-800 ring-1 ring-accent-200"
-                      : "rounded-bl-sm bg-white text-brand-800 ring-1 ring-brand-100"
-                }`}
-              >
-                {!mine && (
-                  <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-medium text-brand-500">
-                    {m.author.fullName}
-                    {staff && <span className="rounded bg-accent-500 px-1 text-[10px] font-semibold text-white">школа</span>}
-                  </div>
-                )}
-                <div className={mine ? "whitespace-pre-line" : "whitespace-pre-line text-brand-800"}>{m.text}</div>
-                <div className={`mt-0.5 text-right text-[10px] ${mine ? "text-brand-200" : "text-brand-400"}`}>
-                  {formatDateTime(m.createdAt)}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {canWrite && (
-        <div className="mt-2">
-          <ChatForm
-            action={sendMessageAction}
-            hidden={{ applicationId: application.id, taskId }}
-            compact
-            placeholder="Сообщение…"
-          />
-        </div>
-      )}
-    </div>
-  );
-}

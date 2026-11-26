@@ -92,10 +92,13 @@ test("куратор: зачёт задания начисляет курпои�
   const task = await makeTask({ points: 100 });
   const balanceBefore = seededStudent.balance;
   const earnedBefore = seededStudent.totalEarned;
-  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "SUBMITTED", proofUrl: "/uploads/demo-proof.png" } });
+  const application = await prisma.taskApplication.create({
+    data: { taskId: task.id, studentId: seededStudent.id, status: "SUBMITTED", proofUrl: "/uploads/demo-proof.png" },
+  });
 
   const c = await loginAs(browser, "curator");
-  await visit(c.page, `/tasks/${task.id}`);
+  await visit(c.page, `/applications/${application.id}`);
+  assert.ok((await text(c.page)).includes("Отклик на задание"), "открылась страница отклика");
 
   const pressed = await c.page.evaluate(() => {
     const form = [...document.querySelectorAll("form")].find((f) => /Засчитать/i.test(f.innerText));
@@ -124,10 +127,13 @@ test("куратор: зачёт задания начисляет курпои�
 
 test("проверка обязательна: назначенное задание нельзя засчитать без отправки", async () => {
   const task = await makeTask({ points: 70 });
-  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "APPROVED" } });
+  const application = await prisma.taskApplication.create({
+    data: { taskId: task.id, studentId: seededStudent.id, status: "APPROVED" },
+  });
 
   const c = await loginAs(browser, "curator");
-  await visit(c.page, `/tasks/${task.id}`);
+  await visit(c.page, `/applications/${application.id}`);
+  assert.ok((await text(c.page)).includes("Отклик на задание"), "открылась страница отклика");
 
   const ui = await c.page.evaluate(() => ({
     hasAccrue: [...document.querySelectorAll("button")].some((b) => /Засчитать/i.test(b.innerText)),
@@ -230,12 +236,37 @@ test("кросс-роль: ученик и куратор не попадают 
   await admin.close();
 });
 
+test("карточка задания у сотрудника: отклики — ссылки на страницу разбора", async () => {
+  const task = await makeTask({ points: 80 });
+  const application = await prisma.taskApplication.create({
+    data: { taskId: task.id, studentId: seededStudent.id, status: "SUBMITTED", proofUrl: "/uploads/demo.png" },
+  });
+
+  const c = await loginAs(browser, "curator");
+  await visit(c.page, `/tasks/${task.id}`);
+  const ui = await c.page.evaluate(() => ({
+    link: [...document.querySelectorAll("a[href^='/applications/']")].some((a) => /Открыть отклик/i.test(a.innerText)),
+    accrue: [...document.querySelectorAll("button")].some((b) => /Засчитать/i.test(b.innerText)),
+  }));
+  assert.equal(ui.link, true, "есть ссылка на страницу отклика");
+  assert.equal(ui.accrue, false, "в карточке задания нет кнопки зачёта");
+
+  await visit(c.page, `/applications/${application.id}`);
+  assert.ok(await c.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => /Засчитать/i.test(b.innerText))), "зачёт только на странице отклика");
+  await c.close();
+});
+
 test("разбор откликов: сотрудник видит очередь, ученик туда не попадает", async () => {
   const admin = await loginAs(browser, "admin");
   assert.equal(await visit(admin.page, "/applications"), "/applications");
   const body = await text(admin.page);
   assert.ok(body.includes("Разбор откликов"), "заголовок страницы разбора");
   assert.ok(body.includes("Очередь"), "есть вкладки статусов");
+  const detailLink = await admin.page.evaluate(() => {
+    const link = [...document.querySelectorAll("a[href^='/applications/']")].find((a) => a.innerText.trim() === "Открыть");
+    return link ? link.getAttribute("href") : null;
+  });
+  assert.ok(detailLink && detailLink !== "/applications", `ссылка на отклик: ${detailLink}`);
   assert.ok(await admin.page.evaluate(() => Boolean(document.querySelector('aside a[href="/applications"]'))), "пункт меню «Отклики»");
   await admin.close();
 

@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/ui";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { formatClassName } from "@/lib/classes";
 import { STAFF_APPLICATION_LABEL, applicationTone } from "@/lib/tasks";
-import { decideApplicationAction } from "@/app/actions/tasks";
 
 export const dynamic = "force-dynamic";
 
@@ -137,7 +136,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                         </span>
                       )}
                     </div>
-                    <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="mt-1 block truncate text-[13px] font-medium text-brand-700 hover:underline">
+                    <Link href={`/applications/${a.id}`} className="mt-1 block truncate text-[13px] font-medium text-brand-700 hover:underline">
                       {a.task.category?.icon} {a.task.title}
                     </Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-brand-400">
@@ -157,32 +156,9 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <span className={`badge ${applicationTone(a.status)}`}>{STAFF_APPLICATION_LABEL[a.status]}</span>
-
-                    {a.status === "PENDING" && (
-                      <>
-                        <form action={decideApplicationAction}>
-                          <input type="hidden" name="applicationId" value={a.id} />
-                          <input type="hidden" name="decision" value="approve" />
-                          <button className="btn btn-primary px-2.5 py-1 text-[11px]">Назначить</button>
-                        </form>
-                        <form action={decideApplicationAction}>
-                          <input type="hidden" name="applicationId" value={a.id} />
-                          <input type="hidden" name="decision" value="reject" />
-                          <button className="btn btn-ghost px-2.5 py-1 text-[11px] text-rose-600">Отклонить</button>
-                        </form>
-                      </>
-                    )}
-
-                    {a.status === "SUBMITTED" && (
-                      <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="btn btn-accent px-2.5 py-1 text-[11px]">
-                        Проверить
-                      </Link>
-                    )}
-                    {a.status === "APPROVED" && (
-                      <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="btn btn-ghost px-2.5 py-1 text-[11px]">
-                        Открыть
-                      </Link>
-                    )}
+                    <Link href={`/applications/${a.id}`} className="btn btn-ghost px-2.5 py-1 text-[11px]">
+                      Открыть
+                    </Link>
                   </div>
                 </div>
               </div>
