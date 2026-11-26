@@ -27,7 +27,8 @@
     "test:flows": "node --test tests/e2e/flows.test.mjs",
     "test:a11y": "node --test tests/e2e/a11y.test.mjs",
     "test:ui": "node --test --test-concurrency=1 tests/e2e/flows.test.mjs tests/e2e/a11y.test.mjs",
-    "test:all": "pnpm typecheck && pnpm test && pnpm test:ui"
+    "test:all": "pnpm typecheck && pnpm test && pnpm test:ui",
+    "dev:https": "next dev -p 3000 --experimental-https"
   },
   "dependencies": {
     "@prisma/client": "6.1.0",
