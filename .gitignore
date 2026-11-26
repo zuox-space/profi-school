@@ -10,3 +10,5 @@ next-env.d.ts
 
 # аудит: дампы БД и снапшоты секретов
 backups
+
+certificates
