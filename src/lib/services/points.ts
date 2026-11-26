@@ -49,7 +49,7 @@ export async function accrueForApplication(
   params: { applicationId: string; points: number; actorId: string; levelName: string; note?: string | null; classSnapshot?: string | null },
 ): Promise<{ balance: number; totalEarned: number }> {
   const moved = await db.taskApplication.updateMany({
-    where: { id: params.applicationId, status: { in: ["APPROVED", "SUBMITTED"] } },
+    where: { id: params.applicationId, status: "SUBMITTED" },
     data: { status: "COMPLETED", completedAt: new Date(), classSnapshot: params.classSnapshot ?? null, note: params.note ?? null },
   });
   if (moved.count === 0) throw new AlreadyProcessedError("application already processed");

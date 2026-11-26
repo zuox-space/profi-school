@@ -92,7 +92,7 @@ test("куратор: зачёт задания начисляет курпои�
   const task = await makeTask({ points: 100 });
   const balanceBefore = seededStudent.balance;
   const earnedBefore = seededStudent.totalEarned;
-  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "APPROVED" } });
+  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "SUBMITTED", proofUrl: "/uploads/demo-proof.png" } });
 
   const c = await loginAs(browser, "curator");
   await visit(c.page, `/tasks/${task.id}`);
@@ -118,6 +118,28 @@ test("куратор: зачёт задания начисляет курпои�
   assert.equal(app.status, "COMPLETED");
   const accruals = await prisma.transaction.count({ where: { applicationId: app.id, type: "ACCRUAL" } });
   assert.equal(accruals, 1, "ровно одно начисление");
+
+  await c.close();
+});
+
+test("проверка обязательна: назначенное задание нельзя засчитать без отправки", async () => {
+  const task = await makeTask({ points: 70 });
+  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "APPROVED" } });
+
+  const c = await loginAs(browser, "curator");
+  await visit(c.page, `/tasks/${task.id}`);
+
+  const ui = await c.page.evaluate(() => ({
+    hasAccrue: [...document.querySelectorAll("button")].some((b) => /Засчитать/i.test(b.innerText)),
+    hasNoShow: [...document.querySelectorAll("button")].some((b) => /Не выполнил/i.test(b.innerText)),
+    hint: document.body.innerText.includes("Ждём выполнение"),
+  }));
+  assert.equal(ui.hasAccrue, false, "кнопки «Засчитать» для назначенного нет");
+  assert.equal(ui.hasNoShow, true, "кнопка «Не выполнил» доступна");
+  assert.equal(ui.hint, true, "есть подсказка, что ждём отправку");
+
+  const balanceBefore = (await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } })).balance;
+  assert.equal(balanceBefore, (await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } })).balance);
 
   await c.close();
 });

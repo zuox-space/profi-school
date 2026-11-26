@@ -351,14 +351,14 @@ export default async function TaskPage({
                           </>
                         )}
 
-                        {a.status === "APPROVED" && (
+                        {(a.status === "APPROVED" || a.status === "SUBMITTED") && (
                           <form action={markNoShowAction}>
                             <input type="hidden" name="applicationId" value={a.id} />
                             <button className="btn btn-ghost w-full px-3 py-1.5 text-xs text-rose-600 sm:w-auto">Не выполнил · −10%</button>
                           </form>
                         )}
 
-                        {a.status === "APPROVED" && (
+                        {a.status === "SUBMITTED" && (
                           <form action={completeApplicationAction} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
                             <input type="hidden" name="applicationId" value={a.id} />
                             <input name="note" className="input min-w-0 flex-1 py-1.5 text-[13px]" placeholder="Комментарий (необязательно)" />
@@ -366,6 +366,12 @@ export default async function TaskPage({
                               Засчитать · +{formatPoints(task.points)} КП
                             </button>
                           </form>
+                        )}
+
+                        {a.status === "APPROVED" && (
+                          <span className="text-[11px] text-brand-400">
+                            Ждём выполнение: засчитать можно после того, как ученик отправит фото на проверку.
+                          </span>
                         )}
 
                         {a.status === "COMPLETED" && (

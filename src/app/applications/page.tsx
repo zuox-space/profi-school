@@ -173,9 +173,14 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                       </>
                     )}
 
-                    {(a.status === "SUBMITTED" || a.status === "APPROVED") && (
-                      <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="btn btn-ghost px-2.5 py-1 text-[11px]">
+                    {a.status === "SUBMITTED" && (
+                      <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="btn btn-accent px-2.5 py-1 text-[11px]">
                         Проверить
+                      </Link>
+                    )}
+                    {a.status === "APPROVED" && (
+                      <Link href={`/tasks/${a.taskId}#app-${a.id}`} className="btn btn-ghost px-2.5 py-1 text-[11px]">
+                        Открыть
                       </Link>
                     )}
                   </div>

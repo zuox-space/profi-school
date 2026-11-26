@@ -428,7 +428,8 @@ export async function completeApplicationAction(formData: FormData) {
   });
   if (!app) redirect("/tasks?error=not-found");
   if (app.status === "COMPLETED") redirect(`/tasks/${app.taskId}?error=already-reviewed`);
-  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-assigned`);
+  // проверка обязательна: засчитать можно только то, что ученик отправил на проверку
+  if (app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-submitted`);
   if (app.task.photoPolicy === "REQUIRED" && !app.proofUrl) {
     redirect(`/tasks/${app.taskId}?error=proof-needed`);
   }

@@ -50,7 +50,7 @@ async function makeApplication(points: number) {
   });
   created.tasks.push(task.id);
   const application = await prisma.taskApplication.create({
-    data: { taskId: task.id, studentId: student.id, status: "APPROVED" },
+    data: { taskId: task.id, studentId: student.id, status: "SUBMITTED" },
   });
   return { application, student, task };
 }
@@ -92,7 +92,7 @@ test("параллельные списания: проходит только �
   assert.ok(fresh.balance >= 0, "баланс не может стать отрицательным");
 });
 
-test("двойное начисление за одно задание невозможно", async () => {
+test("двойное начисление за одно задание невозможно (только после отправки на проверку)", async () => {
   const { application, student } = await makeApplication(100);
   const staff = await prisma.user.findFirstOrThrow({ where: { role: { in: ["ADMIN", "CURATOR"] } } });
 

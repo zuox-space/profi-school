@@ -9,7 +9,7 @@ import { characterImage } from "@/lib/characters";
 import { formatPoints, formatDate } from "@/lib/points";
 import { getLevels, levelProgressWith } from "@/lib/levels";
 import { canManageTasks, isAdmin, ROLE_LABEL } from "@/lib/roles";
-import { APPLICATION_STATUS_LABEL, applicationTone, freeSlots } from "@/lib/tasks";
+import { APPLICATION_STATUS_LABEL, STAFF_APPLICATION_LABEL, applicationTone, freeSlots } from "@/lib/tasks";
 import { formatClassName } from "@/lib/classes";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
         : Promise.resolve([]),
       isManager
         ? prisma.taskApplication.findMany({
-            where: { status: "PENDING" },
+            where: { status: { in: ["PENDING", "SUBMITTED"] } },
             include: { task: true, student: true },
             orderBy: { createdAt: "asc" },
             take: 5,
@@ -211,7 +211,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                           {formatClassName(a.student.className)} · {a.task.title}
                         </div>
                       </div>
-                      <span className="badge badge-amber shrink-0">отклик</span>
+                      <span className={`badge shrink-0 ${applicationTone(a.status)}`}>{STAFF_APPLICATION_LABEL[a.status]}</span>
                     </Link>
                   ))}
                 </div>
@@ -224,7 +224,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
               <div className="flex items-center gap-1.5 text-sm font-semibold text-brand-900">
                 Уведомления
                 {unreadTotal > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 pt-px text-[10px] font-bold leading-none text-white">
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 pt-px text-[10px] font-bold leading-none text-white">
                     {unreadTotal > 9 ? "9+" : unreadTotal}
                   </span>
                 )}

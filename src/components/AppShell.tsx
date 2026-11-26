@@ -267,7 +267,7 @@ export async function AppShell({
               <span className="relative">
                 <Icon name={item.icon} className="h-[19px] w-[19px]" />
                 {"badge" in item && (item.badge ?? 0) > 0 && (
-                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-500 px-1 pb-px text-[9px] font-bold leading-none text-white">
+                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
                     {(item.badge ?? 0) > 9 ? "9+" : item.badge}
                   </span>
                 )}

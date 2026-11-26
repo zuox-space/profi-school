@@ -42,6 +42,7 @@ const SCREENS = [
   { role: "student", path: "/marketplace", name: "маркетплейс" },
   { role: "student", path: "/profile", name: "профиль" },
   { role: "curator", path: "/dashboard", name: "кабинет куратора" },
+  { role: "curator", path: "/applications", name: "разбор откликов" },
   { role: "admin", path: "/admin/users", name: "пользователи (админ)" },
 ];
 
