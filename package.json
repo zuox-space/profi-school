@@ -23,7 +23,11 @@
     "test:unit": "node --import tsx --test tests/unit/rate-limit.test.ts tests/unit/levels.test.ts",
     "test:integration": "node --import tsx --test tests/integration/money.test.ts",
     "test": "pnpm test:unit && pnpm test:integration",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:flows": "node --test tests/e2e/flows.test.mjs",
+    "test:a11y": "node --test tests/e2e/a11y.test.mjs",
+    "test:ui": "node --test tests/e2e/flows.test.mjs tests/e2e/a11y.test.mjs",
+    "test:all": "pnpm typecheck && pnpm test && pnpm test:ui"
   },
   "dependencies": {
     "@prisma/client": "6.1.0",
@@ -42,6 +46,7 @@
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "autoprefixer": "10.4.20",
+    "axe-core": "^4.14.1",
     "postcss": "8.4.49",
     "prisma": "6.1.0",
     "puppeteer-core": "23.11.1",

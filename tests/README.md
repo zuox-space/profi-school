@@ -12,13 +12,19 @@ pnpm test:integration  # деньги: транзакции, гонки (нуж�
 pnpm db:constraints    # CHECK-констрейнты и уникальные индексы в PostgreSQL
 ```
 
-E2E/скриншоты (требуют запущенного `pnpm dev` и полного сида):
+UI/E2E (требуют запущенного `pnpm dev` и сида `pnpm seed`):
 
 ```bash
 pnpm seed              # демо-данные
+pnpm test:flows        # 6 сквозных сценариев: ученик, куратор, магазин, кросс-роль, 404
+pnpm test:a11y         # 7 экранов через axe-core (WCAG 2.0 A/AA), критичных нарушений нет
+pnpm test:ui           # flows + a11y
 pnpm check:responsive  # 96 проверок вёрстки на 6 размерах экрана
-pnpm test:e2e          # сценарий ученика: задание → фото → проверка → начисление
+pnpm test:all          # typecheck + unit/integration + UI
 ```
+
+E2E работают на Edge через `puppeteer-core` (отдельная сессия на каждую роль), создают свои
+данные (`e2e-*`) и убирают их в `after()`.
 
 ## Структура
 
@@ -29,6 +35,10 @@ tests/
     levels.test.ts        # уровни и прогресс (чистая математика)
   integration/
     money.test.ts         # списание/начисление/штраф на реальной БД
+  e2e/
+    helpers.mjs           # запуск браузера, изолированные сессии, тосты
+    flows.test.mjs        # 6 сквозных сценариев (роли, деньги, магазин, 404)
+    a11y.test.mjs         # axe-core на 7 экранах
 ```
 
 ## Что покрыто
@@ -48,6 +58,6 @@ tests/
 
 ## Что пока не покрыто
 
-- E2E на Playwright не подключён: используется существующий харнесс на `puppeteer-core` (`scripts/e2e.mjs`, `scripts/responsive.mjs`) — он проверяет UI, но не входит в `pnpm test`;
-- API-роуты (`/api/auth/*`, `/api/stats`, `/api/proofs`) покрыты только ручным smoke-тестом (`scripts/_smoke.mjs`), автотестов нет;
-- нет измерения покрытия (c8/istanbul) — оценивается вручную по `TEST_REPORT.md`.
+- API-роуты (`/api/auth/*`, `/api/stats`) — только smoke-статусы; `/api/proofs` покрыт E2E (401 без сессии);
+- нет измерения покрытия (c8/istanbul) — оценивается вручную по `TEST_REPORT.md`;
+- тесты не запускаются в CI (workflow не добавлен).

@@ -72,7 +72,7 @@ export function Coin({ size = 34, label = true }: { size?: number; label?: boole
       <span
         className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700 ring-1 ring-accent-200"
         style={{ height: h, width: h }}
-        aria-label="КП"
+        role="img" aria-label="курпоинт"
       >
         <svg width={icon} height={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="8.5" />

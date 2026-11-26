@@ -57,7 +57,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
                   )}
                   <div className="w-40">
                     <label className="label text-xs">Роль</label>
-                    <select name="role" defaultValue={u.role} className="input py-1.5 text-[13px]">
+                    <select name="role" aria-label="Роль пользователя" defaultValue={u.role} className="input py-1.5 text-[13px]">
                       {ROLE_OPTIONS.map((r) => (
                         <option key={r} value={r}>
                           {ROLE_LABEL[r]}

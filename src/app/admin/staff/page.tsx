@@ -93,7 +93,7 @@ export default async function AdminStaffPage({
             <label className="label" htmlFor="role">
               Роль
             </label>
-            <select id="role" name="role" className="input" defaultValue="CURATOR">
+            <select id="role" name="role" aria-label="Роль сотрудника" className="input" defaultValue="CURATOR">
               <option value="CURATOR">Куратор проекта</option>
               <option value="ADMIN">Администратор</option>
             </select>

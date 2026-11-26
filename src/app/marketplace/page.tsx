@@ -95,7 +95,7 @@ export default async function MarketplacePage({
           placeholder="Поиск по названию или партнёру"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <select name="sort" defaultValue={sort} className="input flex-1 py-2 text-[13px] sm:w-auto sm:flex-none sm:py-1.5">
+          <select name="sort" aria-label="Сортировка наград" defaultValue={sort} className="input flex-1 py-2 text-[13px] sm:w-auto sm:flex-none sm:py-1.5">
             <option value="price-asc">Сначала дешевле</option>
             <option value="price-desc">Сначала дороже</option>
             <option value="new">Новые</option>

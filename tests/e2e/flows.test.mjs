@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import test, { after, before } from "node:test";
+import { PrismaClient } from "@prisma/client";
+import { BASE, lastToast, launch, loginAs, text, visit } from "./helpers.mjs";
+
+const prisma = new PrismaClient();
+const suffix = () => Math.random().toString(36).slice(2, 8);
+
+let browser;
+const fixtures = { tasks: [], awards: [], categories: [] };
+let seededStudent;
+
+before(async () => {
+  browser = await launch();
+  seededStudent = await prisma.user.findUniqueOrThrow({ where: { email: "student@sch1298.ru" } });
+});
+
+after(async () => {
+  await prisma.taskMessage.deleteMany({ where: { application: { taskId: { in: fixtures.tasks } } } });
+  await prisma.taskApplication.deleteMany({ where: { taskId: { in: fixtures.tasks } } });
+  await prisma.task.deleteMany({ where: { id: { in: fixtures.tasks } } });
+  await prisma.category.deleteMany({ where: { id: { in: fixtures.categories } } });
+  await prisma.redemption.deleteMany({ where: { userId: seededStudent.id, awardId: { in: fixtures.awards } } });
+  await prisma.transaction.deleteMany({ where: { userId: seededStudent.id, redemptionId: { not: null } } });
+  await prisma.award.deleteMany({ where: { id: { in: fixtures.awards } } });
+  await prisma.$disconnect();
+  await browser?.close();
+});
+
+async function makeTask({ points = 100, slots = 1 } = {}) {
+  const staff = await prisma.user.findFirstOrThrow({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } });
+  const category = await prisma.category.create({
+    data: { code: `e2e-${suffix()}`, title: "E2E категория", unitLabel: "задание", pointsPerUnit: points },
+  });
+  fixtures.categories.push(category.id);
+  const task = await prisma.task.create({
+    data: {
+      title: `E2E задание ${suffix()}`,
+      description: "Задание для сквозного теста",
+      points,
+      slots,
+      eventDate: new Date(Date.now() + 86_400_000),
+      categoryId: category.id,
+      createdById: staff.id,
+      status: "OPEN",
+      photoPolicy: "OPTIONAL",
+      needsApproval: true,
+    },
+  });
+  fixtures.tasks.push(task.id);
+  return task;
+}
+
+async function makeAward({ price = 100, stock = 3, titlePrefix = "E2E награда" } = {}) {
+  const award = await prisma.award.create({
+    data: {
+      title: `${titlePrefix} ${suffix()}`,
+      description: "Награда для сквозного теста",
+      price,
+      stock,
+      emoji: "🎁",
+      isActive: true,
+    },
+  });
+  fixtures.awards.push(award.id);
+  return award;
+}
+
+test("ученик: кабинет, задания, карточка задания открываются без ошибок", async () => {
+  const s = await loginAs(browser, "student");
+
+  assert.equal(await visit(s.page, "/dashboard"), "/dashboard");
+  const dashboard = (await text(s.page)).toLowerCase();
+  assert.ok(dashboard.includes("мой баланс"), "на кабинете есть блок баланса");
+
+  assert.equal(await visit(s.page, "/tasks"), "/tasks");
+  assert.ok((await text(s.page)).includes("Задания школы"));
+
+  const href = await s.page.evaluate(() => {
+    const link = [...document.querySelectorAll("a[href^='/tasks/']")].find((a) => a.getAttribute("href") !== "/tasks/new" && a.innerText.trim().length > 0);
+    return link ? link.getAttribute("href") : null;
+  });
+  assert.ok(href, "в списке есть хотя бы одно задание");
+  await visit(s.page, href);
+  assert.ok((await text(s.page)).toLowerCase().includes("описание"), "карточка задания отрисована");
+
+  assert.deepEqual(s.errors, [], "нет ошибок в консоли");
+  await s.close();
+});
+
+test("куратор: зачёт задания начисляет курпоинты и меняет статус", async () => {
+  const task = await makeTask({ points: 100 });
+  const balanceBefore = seededStudent.balance;
+  const earnedBefore = seededStudent.totalEarned;
+  await prisma.taskApplication.create({ data: { taskId: task.id, studentId: seededStudent.id, status: "APPROVED" } });
+
+  const c = await loginAs(browser, "curator");
+  await visit(c.page, `/tasks/${task.id}`);
+
+  const pressed = await c.page.evaluate(() => {
+    const form = [...document.querySelectorAll("form")].find((f) => /Засчитать/i.test(f.innerText));
+    const button = form?.querySelector("button");
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  assert.ok(pressed, "кнопка «Засчитать» найдена");
+  await new Promise((r) => setTimeout(r, 3000));
+
+  const toast = await lastToast(c.page);
+  assert.ok(toast && /засчитан|КП/i.test(toast), `тост об успехе: ${toast}`);
+
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } });
+  assert.equal(fresh.balance, balanceBefore + 100, "баланс увеличен на 100");
+  assert.equal(fresh.totalEarned, earnedBefore + 100);
+
+  const app = await prisma.taskApplication.findFirstOrThrow({ where: { taskId: task.id } });
+  assert.equal(app.status, "COMPLETED");
+  const accruals = await prisma.transaction.count({ where: { applicationId: app.id, type: "ACCRUAL" } });
+  assert.equal(accruals, 1, "ровно одно начисление");
+
+  await c.close();
+});
+
+test("магазин: обмен списывает курпоинты, выдаёт код и уменьшает остаток", async () => {
+  await prisma.user.update({ where: { id: seededStudent.id }, data: { balance: 300 } });
+  const award = await makeAward({ price: 100, stock: 3 });
+
+  const s = await loginAs(browser, "student");
+  await visit(s.page, "/marketplace");
+
+  const available = await s.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.innerText.trim() === "Обменять"));
+  assert.ok(available, "для доступной награды есть кнопка «Обменять»");
+
+  // находим форму обмена именно нашей награды по скрытому awardId
+  const clicked = await s.page.evaluate((awardId) => {
+    const form = [...document.querySelectorAll("form")].find((f) => f.querySelector(`input[name="awardId"][value="${awardId}"]`));
+    const button = form?.querySelector("button");
+    if (!button) return false;
+    button.click();
+    return true;
+  }, award.id);
+  assert.ok(clicked, "кнопка обмена нашей награды найдена");
+  await new Promise((r) => setTimeout(r, 700));
+
+  const confirmed = await s.page.evaluate(() => {
+    const dialog = document.querySelector("[role='dialog']");
+    const button = dialog ? [...dialog.querySelectorAll("button")].find((b) => /Да, обменять/i.test(b.innerText)) : null;
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  assert.ok(confirmed, "подтверждение обмена показано");
+  await new Promise((r) => setTimeout(r, 3500));
+
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } });
+  assert.equal(fresh.balance, 200, "списано ровно 100 КП");
+
+  const redemption = await prisma.redemption.findFirst({ where: { userId: seededStudent.id, awardId: award.id } });
+  assert.ok(redemption, "создана запись обмена");
+  assert.match(redemption.code, /^КП-[A-Z2-9]{5}$/, "код формата КП-XXXXX");
+
+  const afterAward = await prisma.award.findUniqueOrThrow({ where: { id: award.id } });
+  assert.equal(afterAward.stock, 2, "остаток уменьшен на 1");
+
+  await s.close();
+});
+
+test("магазин: при нехватке курпоинтов кнопки обмена нет, показано «не хватает»", async () => {
+  await prisma.user.update({ where: { id: seededStudent.id }, data: { balance: 50 } });
+  const award = await makeAward({ price: 500, stock: 1, titlePrefix: "E2E дорогая" });
+
+  const s = await loginAs(browser, "student");
+  await visit(s.page, "/marketplace");
+
+  const state = await s.page.evaluate((awardId) => {
+    const form = [...document.querySelectorAll("form")].find((f) => f.querySelector(`input[name="awardId"][value="${awardId}"]`));
+    return { hasForm: Boolean(form), body: document.body.innerText };
+  }, award.id);
+
+  assert.equal(state.hasForm, false, "обмен недоступен при недостатке КП");
+  assert.match(state.body, /не хватает\s*450/, "показано, сколько не хватает");
+
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } });
+  assert.equal(fresh.balance, 50, "баланс не изменился");
+
+  await s.close();
+});
+
+test("кросс-роль: ученик и куратор не попадают в админские разделы", async () => {
+  const student = await loginAs(browser, "student");
+  assert.ok((await visit(student.page, "/admin/users")).startsWith("/dashboard"));
+  assert.ok((await visit(student.page, "/tasks/new")).startsWith("/dashboard"));
+  await student.close();
+
+  const curator = await loginAs(browser, "curator");
+  assert.ok((await visit(curator.page, "/admin/users")).startsWith("/dashboard"));
+  assert.ok((await visit(curator.page, "/admin/staff")).startsWith("/dashboard"));
+  assert.equal(await visit(curator.page, "/admin/redemptions"), "/admin/redemptions");
+  await curator.close();
+
+  const admin = await loginAs(browser, "admin");
+  assert.equal(await visit(admin.page, "/admin/users"), "/admin/users");
+  assert.equal(await visit(admin.page, "/admin/levels"), "/admin/levels");
+  await admin.close();
+});
+
+test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
+  const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
+  assert.equal(response.status, 401, "подтверждения закрыты от анонимов");
+
+  const anonymous = await browser.createBrowserContext();
+  const page = await anonymous.newPage();
+  await page.goto(`${BASE}/no-such-page`, { waitUntil: "networkidle2" });
+  assert.ok((await text(page)).length > 20, "404-страница не пустая");
+  await anonymous.close();
+});

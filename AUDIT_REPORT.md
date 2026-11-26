@@ -41,7 +41,7 @@ Severity: Critical / High / Medium / Low. Статус: Fixed / Won't fix / Defe
 | C7 | High | AuthN | `actions/auth.ts`, `api/auth/login` | нет rate limit входа | **Fixed** |
 | C8 | High | Приватность | `public/uploads/proofs` | подтверждения без авторизации | **Fixed** |
 | C9 | High | Логика | `lib/points.ts` vs `lib/levels.ts` | две шкалы уровней | **Fixed** (серверный путь) |
-| C10 | High | Тесты | — | нет автотестов | **Fixed** (частично: unit+integration, без E2E в CI) |
+| C10 | High | Тесты | — | нет автотестов | **Fixed**: 11 unit/integration + 6 E2E + 7 a11y-экранов |
 | M1 | Medium | Заголовки | `next.config.mjs` | нет CSP/HSTS/XFO | **Fixed** |
 | M2 | Medium | Info leak | `api/stats` | агрегаты школы ученику | **Fixed** (только staff) |
 | M3 | Medium | Upload | `lib/uploads.ts` | доверие `file.type` | Partially: whitelist по MIME + размер, проверка магических байтов — Deferred |
@@ -51,6 +51,7 @@ Severity: Critical / High / Medium / Low. Статус: Fixed / Won't fix / Defe
 | M7 | Medium | Зависимости | `package.json` | `next 14.2.21`, audit недоступен | Deferred (обновление отдельной веткой) |
 | M8 | Medium | Приватность | — | нет экспорта/удаления данных | Deferred (152-ФЗ, после презентации) |
 | M9 | Medium | UX чата | — | нет индикатора «отправляется», автоскролла | Deferred |
+| M10 | Medium | A11y | `select`, `Coin`, палитра | нет имён у селектов, контраст 3.9:1, `aria-label` на `span` | **Fixed** (axe: 0 critical/serious) |
 | L1 | Low | AuthZ | `social.ts` | `markSupportReadAction` без владельца | Deferred (низкий риск, staff-only сценарий) |
 | L2 | Low | Middleware | `middleware.ts` | неполный matcher | Accepted (страницы защищены `requireUser`) |
 | L3 | Low | Гигиена | `layout.tsx` | `dangerouslySetInnerHTML` в dev-скрипте | Accepted (статическая строка, только dev) |

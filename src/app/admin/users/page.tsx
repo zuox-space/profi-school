@@ -72,7 +72,7 @@ export default async function AdminUsersPage({
 
               <form action={setRoleAction} className="flex items-center gap-1.5">
                 <input type="hidden" name="userId" value={u.id} />
-                <select name="role" defaultValue={u.role} className="input w-36 py-1 text-xs">
+                <select name="role" aria-label="Роль пользователя" defaultValue={u.role} className="input w-36 py-1 text-xs">
                   {ROLE_OPTIONS.map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABEL[r]}
