@@ -69,7 +69,7 @@ export function AuthLayout({
             src="/tiger-right.png"
             alt=""
             aria-hidden
-            className="mx-auto mb-4 w-[148px] max-w-none select-none opacity-95 lg:hidden"
+            className="mb-4 -ml-3 w-[150px] max-w-none select-none opacity-95 lg:hidden"
           />
 
           <div className="mb-6 flex items-center gap-3 lg:hidden">
