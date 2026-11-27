@@ -39,11 +39,6 @@ export default async function MyAwardsPage() {
       <PageHeader
         title="Мои награды"
         subtitle="Покажите код куратору — он отметит выдачу. После этого код перестаёт действовать."
-        action={
-          <Link href="/marketplace" className="btn btn-ghost">
-            В маркетплейс
-          </Link>
-        }
       />
 
       {redemptions.length === 0 ? (
