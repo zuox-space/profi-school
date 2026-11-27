@@ -413,6 +413,58 @@ test("история выполнения: ученик видит карточ�
   await curator.close();
 });
 
+test("отзыв отклика: модалка с предупреждением и окончательный отказ", async () => {
+  const task = await makeTask({ points: 40 });
+  const application = await prisma.taskApplication.create({
+    data: { taskId: task.id, studentId: seededStudent.id, status: "PENDING", message: "Хочу помочь" },
+  });
+
+  const student = await loginAs(browser, "student");
+  await visit(student.page, `/tasks/${task.id}`);
+
+  // 1. клик по «Отозвать отклик» открывает диалог, а не сразу отзывает
+  await student.page.evaluate(() => {
+    [...document.querySelectorAll("button")].find((b) => /Отозвать отклик/.test(b.innerText))?.click();
+  });
+  await new Promise((r) => setTimeout(r, 600));
+  const dialog = await student.page.evaluate(() => {
+    const node = document.querySelector('[role="dialog"]');
+    return node ? { text: node.innerText.replace(/\n+/g, " "), buttons: [...node.querySelectorAll("button")].map((b) => b.innerText.trim()) } : null;
+  });
+  assert.ok(dialog, "открылась модалка подтверждения");
+  assert.ok(dialog.text.includes("не сможете"), "есть предупреждение о невозврате");
+  assert.ok(dialog.buttons.includes("Оставить отклик"), "есть кнопка отмены");
+
+  // 2. отмена ничего не меняет
+  await student.page.evaluate(() => {
+    [...document.querySelectorAll('[role="dialog"] button')].find((b) => /Оставить отклик/.test(b.innerText))?.click();
+  });
+  await new Promise((r) => setTimeout(r, 700));
+  assert.equal((await prisma.taskApplication.findUnique({ where: { id: application.id } })).status, "PENDING", "после отмены статус прежний");
+
+  // 3. подтверждение отзывает отклик
+  await student.page.evaluate(() => {
+    [...document.querySelectorAll("button")].find((b) => /Отозвать отклик/.test(b.innerText))?.click();
+  });
+  await new Promise((r) => setTimeout(r, 500));
+  await student.page.evaluate(() => {
+    [...document.querySelectorAll('[role="dialog"] button')].find((b) => /Да, отозвать/.test(b.innerText))?.click();
+  });
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.equal((await prisma.taskApplication.findUnique({ where: { id: application.id } })).status, "WITHDRAWN", "отклик отозван");
+
+  // 4. вернуться к заданию нельзя: нет формы отклика и кнопки отзыва
+  const after = await student.page.evaluate(() => ({
+    respondForm: Boolean(document.querySelector('textarea[name="message"]')),
+    withdrawButton: [...document.querySelectorAll("button")].some((b) => /Отозвать отклик/.test(b.innerText)),
+  }));
+  assert.equal(after.respondForm, false, "формы отклика нет");
+  assert.equal(after.withdrawButton, false, "кнопки отзыва нет");
+
+  await prisma.taskApplication.delete({ where: { id: application.id } });
+  await student.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

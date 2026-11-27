@@ -10,6 +10,7 @@ import { HelpModal } from "@/components/HelpModal";
 import { ExpandableText } from "@/components/ExpandableText";
 import { ProofUploader } from "@/components/ProofUploader";
 import { ApplicationThread } from "@/components/ApplicationThread";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { canManageTasks, ROLE_LABEL } from "@/lib/roles";
@@ -248,7 +249,16 @@ export default async function TaskPage({
                   {myApplication.status === "PENDING" && (
                     <form action={withdrawAction} className="mt-3">
                       <input type="hidden" name="applicationId" value={myApplication.id} />
-                      <button className="tap text-xs font-semibold text-rose-600 hover:underline">Отозвать отклик</button>
+                      <ConfirmSubmit
+                        title="Отозвать отклик на задание?"
+                        text="Отклик снимется с рассмотрения, и задание снова станет доступно другим ученикам."
+                        note="Вернуться к этому заданию вы уже не сможете: повторно откликнуться на него нельзя."
+                        confirmLabel="Да, отозвать"
+                        cancelLabel="Оставить отклик"
+                        className="tap text-xs font-semibold text-rose-600 hover:underline"
+                      >
+                        Отозвать отклик
+                      </ConfirmSubmit>
                     </form>
                   )}
 

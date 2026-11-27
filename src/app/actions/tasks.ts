@@ -181,7 +181,11 @@ export async function respondAction(formData: FormData) {
   if (taken + pending >= task.slots) redirect(`/tasks/${taskId}?error=full`);
 
   const existing = task.applications.find((a) => a.studentId === user.id);
-  if (existing && existing.status !== "REJECTED" && existing.status !== "WITHDRAWN") {
+  if (existing && existing.status === "WITHDRAWN") {
+    // отзыв окончательный: вернуться к заданию нельзя
+    redirect(`/tasks/${taskId}?error=withdrawn-locked`);
+  }
+  if (existing && existing.status !== "REJECTED") {
     redirect(`/tasks/${taskId}?error=already`);
   }
 
