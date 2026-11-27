@@ -22,6 +22,7 @@ import { canManageTasks } from "@/lib/roles";
 import { levelFor } from "@/lib/points";
 import { parseLinks, parseParallels } from "@/lib/taskForm";
 import { notify } from "@/app/actions/social";
+import type { ChatState } from "@/components/ChatForm";
 
 async function manager() {
   const user = await getCurrentUser();
@@ -292,35 +293,34 @@ export async function uploadProofAction(formData: FormData) {
   revalidatePath(`/tasks/${app.taskId}`);
   redirect(`/tasks/${app.taskId}?ok=proof`);
 }
-export async function sendMessageAction(formData: FormData) {
-  const current = await getCurrentUser();
-  if (current && !rateLimit(`chat:${current.id}`, 12, 60_000).ok) {
-    redirect("/support?error=rate-limited");
-  }
-
+export async function sendMessageAction(_prev: ChatState, formData: FormData): Promise<ChatState> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) return { error: "Нужно войти в систему." };
+  if (!rateLimit(`chat:${user.id}`, 30, 60_000).ok) {
+    return { error: "Слишком много сообщений — подождите минуту." };
+  }
 
   const applicationId = String(formData.get("applicationId") || "");
   const text = String(formData.get("text") || "").trim().slice(0, 1000);
-  if (!text) redirect(`/tasks/${String(formData.get("taskId") || "")}?error=empty-message`);
+  if (!text) return { error: "Напишите сообщение." };
 
   const app = await prisma.taskApplication.findUnique({
     where: { id: applicationId },
     include: { task: true },
   });
-  if (!app) redirect("/tasks?error=not-found");
+  if (!app) return { error: "Отклик не найден." };
 
   const isOwner = app.studentId === user.id;
   const isManager = canManageTasks(user.role);
-  if (!isOwner && !isManager) redirect("/tasks?error=forbidden");
+  if (!isOwner && !isManager) return { error: "Нет доступа к этому чату." };
   if (app.status === "COMPLETED" || app.status === "WITHDRAWN") {
-    redirect(`/tasks/${app.taskId}?error=thread-closed`);
+    return { error: "Переписка по этому отклику закрыта." };
   }
 
   await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text } });
   revalidatePath(`/tasks/${app.taskId}`);
-  redirect(`/tasks/${app.taskId}#app-${applicationId}`);
+  revalidatePath(`/applications/${applicationId}`);
+  return { ok: true };
 }
 
 export async function decideApplicationAction(formData: FormData) {

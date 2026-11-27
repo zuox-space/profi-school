@@ -90,11 +90,13 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
               <ChatForm action={sendSupportMessageAction} hidden={{ threadId: thread.id }} />
             </>
           ) : (
-            <form action={sendSupportMessageAction} className="m-3 space-y-2">
+            <div className="m-3">
               <div className="text-[13px] font-semibold text-brand-900">Написать в поддержку</div>
-              <textarea name="text" required className="input min-h-[100px] text-[13px]" placeholder="Опишите вопрос: с заданием, наградой или курпоинтами" />
-              <button className="btn btn-primary">Отправить</button>
-            </form>
+              <p className="mt-0.5 text-[11.5px] text-brand-400">Опишите вопрос: с заданием, наградой или курпоинтами.</p>
+              <div className="mt-2">
+                <ChatForm action={sendSupportMessageAction} placeholder="Ваш вопрос…" />
+              </div>
+            </div>
           )}
         </div>
       </div>

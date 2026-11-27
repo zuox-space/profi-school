@@ -29,13 +29,15 @@ async function threadFor(userId: string) {
   return prisma.supportThread.create({ data: { userId } });
 }
 
-export async function sendSupportMessageAction(formData: FormData) {
+export type ChatState = { error?: string; ok?: boolean };
+
+export async function sendSupportMessageAction(_prev: ChatState, formData: FormData): Promise<ChatState> {
   const user = await requireUser();
-  if (!rateLimit(`chat:${user.id}`, 12, 60_000).ok) {
-    redirect(`/support?error=rate-limited`);
+  if (!rateLimit(`chat:${user.id}`, 30, 60_000).ok) {
+    return { error: "Слишком много сообщений — подождите минуту." };
   }
   const text = String(formData.get("text") || "").trim().slice(0, 1000);
-  if (!text) redirect("/support?error=empty");
+  if (!text) return { error: "Напишите сообщение." };
 
   const staff = isStaff(user.role);
   const threadId = String(formData.get("threadId") || "");
@@ -43,7 +45,7 @@ export async function sendSupportMessageAction(formData: FormData) {
     ? await prisma.supportThread.findUnique({ where: { id: threadId } })
     : await threadFor(user.id);
 
-  if (!thread) redirect("/support?error=not-found");
+  if (!thread) return { error: "Диалог не найден — обновите страницу." };
 
   await prisma.supportMessage.create({
     data: { threadId: thread.id, authorId: user.id, text, fromStaff: staff, readAt: staff ? null : new Date() },
@@ -68,9 +70,8 @@ export async function sendSupportMessageAction(formData: FormData) {
   }
 
   revalidatePath("/support");
-  // Без redirect: страница перерисуется после revalidate, а браузер не делает полную
-  // перезагрузку (раньше ?thread=... вызывал именно её).
   revalidatePath("/support");
+  return { ok: true };
 }
 
 export async function markSupportReadAction(formData: FormData) {
