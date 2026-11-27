@@ -556,6 +556,38 @@ test("пользователи: карточка с начислением КП 
   await admin.close();
 });
 
+test("чаты: открываются на последнем сообщении", async () => {
+  const db = new PrismaClient();
+  const curator = await db.user.findFirstOrThrow({ where: { email: "curator@sch1298.ru" } });
+  const thread = await db.supportThread.findFirst({ where: { userId: seededStudent.id } })
+    ?? (await db.supportThread.create({ data: { userId: seededStudent.id } }));
+  const seeded = [];
+  for (let i = 1; i <= 12; i += 1) {
+    seeded.push(await db.supportMessage.create({
+      data: { threadId: thread.id, authorId: i % 2 ? seededStudent.id : curator.id, text: `E2E прокрутка №${i}`, fromStaff: i % 2 === 0 },
+    }));
+  }
+
+  const student = await loginAs(browser, "student");
+  await visit(student.page, "/support");
+  await new Promise((r) => setTimeout(r, 1800));
+  const chat = await student.page.evaluate(() => {
+    const box = document.querySelector(".scroll-slim");
+    if (!box) return null;
+    return {
+      atBottom: Math.abs(box.scrollHeight - box.scrollTop - box.clientHeight) < 8,
+      lastVisible: box.innerText.includes("E2E прокрутка №12"),
+    };
+  });
+  assert.ok(chat, "чат найден");
+  assert.equal(chat.atBottom, true, "скролл внизу");
+  assert.equal(chat.lastVisible, true, "видно последнее сообщение");
+
+  await db.supportMessage.deleteMany({ where: { id: { in: seeded.map((m) => m.id) } } });
+  await db.$disconnect();
+  await student.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

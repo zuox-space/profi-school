@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/points";
 import { isStaff } from "@/lib/roles";
 import { sendSupportMessageAction } from "@/app/actions/social";
 import { ChatForm } from "@/components/ChatForm";
+import { ChatScroll } from "@/components/ChatScroll";
 import { LiveRefresh } from "@/components/LiveRefresh";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
 
               </div>
 
-              <div className="scroll-slim flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+              <ChatScroll className="scroll-slim flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
                 {messages.length === 0 && <div className="text-xs text-brand-400">Напишите первое сообщение — куратор увидит его в поддержке.</div>}
                 {messages.map((m) => {
                   const mine = staff ? m.fromStaff : !m.fromStaff;
@@ -84,7 +85,7 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
                     </div>
                   );
                 })}
-              </div>
+              </ChatScroll>
 
               <ChatForm action={sendSupportMessageAction} hidden={{ threadId: thread.id }} />
             </>
