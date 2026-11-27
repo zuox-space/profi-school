@@ -60,6 +60,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   const levels = await getLevels();
   const progress = levelProgressWith(user.totalEarned, levels);
   const levelIndex = levels.findIndex((l) => l.name === progress.level.name);
+  // задачи, на которые ученика назначили и которые ещё нужно выполнить
+  const todoTasks = myApplications.filter((a) => a.status === "APPROVED");
+
   const levelCharacters = await getLevelCharacters();
   const configuredHero = await characterForUser(progress.level.id, user.className);
   const hero = configuredHero ?? characterImage(user.className, levelIndex);
@@ -170,16 +173,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
           {isStudent ? (
             <div className="card">
               <div className="flex items-center justify-between border-b border-brand-50 px-4 py-2.5">
-                <div className="text-sm font-semibold text-brand-900">Мои отклики</div>
+                <div className="text-sm font-semibold text-brand-900">Нужно выполнить</div>
                 <Link href="/my-applications" className="tap text-xs font-semibold text-brand-600 hover:underline">
-                  все отклики
+                  все задания
                 </Link>
               </div>
-              {myApplications.length === 0 ? (
-                <div className="px-4 py-4 text-[13px] text-brand-400">Пока нет откликов — выберите задание.</div>
+              {todoTasks.length === 0 ? (
+                <div className="px-4 py-4 text-[13px] text-brand-400">
+                  Задач к выполнению нет — откликнитесь на новое задание.
+                </div>
               ) : (
                 <div className="divide-y divide-brand-50">
-                  {myApplications.slice(0, 3).map((a) => (
+                  {todoTasks.slice(0, 3).map((a) => (
                     <Link key={a.id} href={`/tasks/${a.taskId}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-brand-50/50">
                       <span className="text-base">{a.task.category?.icon || "📌"}</span>
                       <div className="min-w-0 flex-1">
@@ -188,7 +193,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                           {formatDate(a.task.eventDate)} · {formatPoints(a.task.points)} КП
                         </div>
                       </div>
-                      <span className={`badge shrink-0 ${applicationTone(a.status)}`}>{APPLICATION_STATUS_LABEL[a.status]}</span>
+                      <span
+                        className={`badge shrink-0 ${
+                          a.task.photoPolicy === "REQUIRED" ? "badge-amber" : "badge-green"
+                        }`}
+                      >
+                        {a.task.photoPolicy === "REQUIRED" ? "нужно фото" : "вы назначены"}
+                      </span>
                     </Link>
                   ))}
                 </div>
