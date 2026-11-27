@@ -1,6 +1,7 @@
 import puppeteer from "puppeteer-core";
 
-export const BASE = process.env.E2E_BASE || "https://127.0.0.1:3000";
+export const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
+// чтобы прогнать тесты против https-dev: E2E_BASE=https://127.0.0.1:3000
 export const INSECURE = BASE.startsWith("https:");
 export const EDGE =
   process.env.E2E_EDGE || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
