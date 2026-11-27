@@ -39,10 +39,14 @@ export function AwardEditModal({ award }: { award: Award }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-semibold text-brand-700 shadow-sm hover:bg-white"
+        aria-label="Редактировать награду"
         title="Редактировать награду"
+        className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/95 text-brand-700 shadow-sm transition hover:bg-white hover:text-brand-900"
       >
-        <span aria-hidden>✏️</span> ред.
+        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
       </button>
 
       {open && (
