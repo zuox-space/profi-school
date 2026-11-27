@@ -52,19 +52,31 @@ export default async function NewTaskPage({ searchParams }: { searchParams: { er
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="label" htmlFor="categoryId">Категория (определяет ставку)</label>
+              <label className="label" htmlFor="categoryId">Категория</label>
               <select id="categoryId" name="categoryId" className="input" defaultValue={categories[0]?.id}>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.title} · {c.pointsPerUnit} КП / {c.unitLabel}
+                    {c.icon} {c.title}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="label" htmlFor="quantity">Объём</label>
-              <input id="quantity" name="quantity" type="number" min="0.5" step="0.5" defaultValue="2" className="input" />
-              <p className="mt-1 text-xs text-brand-400">КП = ставка × объём</p>
+              <label className="label" htmlFor="points">
+                Сколько начислится за задание, КП
+              </label>
+              <input
+                id="points"
+                name="points"
+                type="number"
+                min="5"
+                max="10000"
+                step="5"
+                defaultValue="100"
+                required
+                className="input"
+              />
+              <p className="mt-1 text-xs text-brand-400">Столько курпоинтов ученик получит, когда вы засчитаете выполнение.</p>
             </div>
             <div>
               <label className="label" htmlFor="slots">Сколько учеников нужно</label>

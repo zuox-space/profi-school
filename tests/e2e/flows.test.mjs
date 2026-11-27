@@ -465,6 +465,49 @@ test("отзыв отклика: модалка с предупреждение�
   await student.close();
 });
 
+test("задание: сумма указывается в задании, а не в категории", async () => {
+  const admin = await loginAs(browser, "admin");
+  assert.equal(await visit(admin.page, "/tasks/new"), "/tasks/new");
+  await new Promise((r) => setTimeout(r, 1500));
+
+  const form = await admin.page.evaluate(() => ({
+    points: Boolean(document.querySelector('input[name="points"]')),
+    quantity: Boolean(document.querySelector('input[name="quantity"]')),
+    labels: [...document.querySelectorAll("label")].map((l) => l.innerText.trim()),
+  }));
+  assert.equal(form.points, true, "есть поле КП за задание");
+  assert.equal(form.quantity, false, "поля «объём» больше нет");
+  assert.ok(
+    form.labels.some((l) => l.includes("Сколько начислится за задание")),
+    "поле подписано понятно",
+  );
+
+  const title = `E2E сумма ${suffix()}`;
+  await admin.page.type('input[name="title"]', title);
+  await admin.page.type('textarea[name="description"]', "Проверяем, что сумма задаётся в самом задании.");
+  await admin.page.evaluate(() => {
+    const field = document.querySelector('input[name="points"]');
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await admin.page.type('input[name="points"]', "175");
+  await Promise.all([
+    admin.page.waitForNavigation({ waitUntil: "networkidle2", timeout: 30_000 }).catch(() => null),
+    admin.page.evaluate(() => {
+      [...document.querySelectorAll("button")].find((b) => /Опубликовать|Создать/.test(b.innerText))?.click();
+    }),
+  ]);
+  await new Promise((r) => setTimeout(r, 2500));
+
+  const created = await prisma.task.findFirst({ where: { title }, select: { id: true, points: true, quantity: true } });
+  assert.ok(created, "задание создалось");
+  assert.equal(created.points, 175, "сохранена указанная сумма");
+  assert.equal(created.quantity, 1, "объём больше не влияет на сумму");
+
+  await prisma.task.delete({ where: { id: created.id } });
+  await admin.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

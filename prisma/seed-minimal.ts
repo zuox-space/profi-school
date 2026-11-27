@@ -95,7 +95,7 @@ async function main() {
         "Сбор у главного входа в 10:00.",
       categoryId: category.id,
       points: 100,
-      quantity: 2,
+      quantity: 1,
       unit: "задание",
       slots: 3,
       location: "Школьный двор",

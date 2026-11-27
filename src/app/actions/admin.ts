@@ -278,16 +278,15 @@ export async function adjustPointsAction(formData: FormData) {
 export async function saveRateAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("categoryId") || "");
-  const points = Number(formData.get("pointsPerUnit"));
   const isActive = formData.get("isActive") === "on";
-  if (!Number.isFinite(points) || points <= 0 || points > 1000) redirect("/admin/rates?error=rate");
 
-  await prisma.category.update({ where: { id }, data: { pointsPerUnit: Math.round(points), isActive } });
+  await prisma.category.update({ where: { id }, data: { isActive } });
   await prisma.auditLog.create({
-    data: { actorId: admin.id, action: "RATE_UPDATED", entity: "Category", entityId: id, meta: { points } },
+    data: { actorId: admin.id, action: "CATEGORY_UPDATED", entity: "Category", entityId: id, meta: { isActive } },
   });
-  revalidatePath("/admin");
-  redirect("/admin/rates?ok=rate");
+  revalidatePath("/admin/categories");
+  revalidatePath("/tasks");
+  redirect("/admin/categories?ok=rate");
 }
 
 /** Новая категория (ставка) начисления. */
@@ -295,15 +294,13 @@ export async function createCategoryAction(formData: FormData) {
   await guardAdmin();
   const title = String(formData.get("title") || "").trim();
   const code = String(formData.get("code") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-  const pointsPerUnit = Number(formData.get("pointsPerUnit"));
-  const unitLabel = String(formData.get("unitLabel") || "").trim() || "дело";
   const icon = String(formData.get("icon") || "✨").trim().slice(0, 4);
 
   if (title.length < 3) redirect("/admin/categories?error=award-title");
   if (!code) redirect("/admin/categories?error=award-title");
-  if (!Number.isFinite(pointsPerUnit) || pointsPerUnit <= 0) redirect("/admin/categories?error=rate");
 
-  await prisma.category.create({ data: { title, code, pointsPerUnit: Math.round(pointsPerUnit), unitLabel, icon } });
+  // ставка больше не нужна: сумма задаётся в самом задании
+  await prisma.category.create({ data: { title, code, pointsPerUnit: 0, unitLabel: "задание", icon } });
   revalidatePath("/admin/categories");
   revalidatePath("/tasks/new");
   redirect("/admin/categories?ok=rate");

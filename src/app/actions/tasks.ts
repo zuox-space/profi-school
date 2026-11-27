@@ -41,7 +41,7 @@ const createSchema = z.object({
   title: z.string().min(5, "Название — не короче 5 символов").max(140),
   description: z.string().min(10, "Опишите задачу подробнее").max(2000),
   categoryId: z.string().min(1, "Выберите категорию"),
-  quantity: z.coerce.number().min(0.5).max(50),
+  points: z.coerce.number().int("КП — целое число").min(1, "Минимум 1 КП").max(10000, "Максимум 10 000 КП"),
   slots: z.coerce.number().int().min(1).max(30),
   location: z.string().max(160).optional(),
   eventDate: z.string().min(1, "Укажите дату"),
@@ -62,7 +62,7 @@ export async function createTaskAction(formData: FormData) {
     title: String(formData.get("title") || "").trim(),
     description: String(formData.get("description") || "").trim(),
     categoryId: String(formData.get("categoryId") || ""),
-    quantity: formData.get("quantity"),
+    points: formData.get("points"),
     slots: formData.get("slots"),
     location: String(formData.get("location") || "").trim() || undefined,
     eventDate: String(formData.get("eventDate") || ""),
@@ -92,9 +92,10 @@ export async function createTaskAction(formData: FormData) {
       title: d.title,
       description: d.description,
       categoryId: category.id,
-      points: Math.max(1, Math.round(category.pointsPerUnit * d.quantity)),
-      quantity: d.quantity,
-      unit: category.unitLabel,
+      // сумма фиксируется в момент создания задания и больше не зависит от категории
+      points: d.points,
+      quantity: 1,
+      unit: "задание",
       slots: d.slots,
       location: d.location,
       eventDate,
@@ -132,9 +133,11 @@ export async function updateTaskAction(formData: FormData) {
   const needsApproval = formData.get("needsApproval") !== "off";
   const parallels = String(formData.get("parallels") || "").trim();
   const minLevel = Number(String(formData.get("minLevel") || "0")) || 0;
+  const points = Math.round(Number(String(formData.get("points") || "")) || 0);
 
   if (title.length < 5) redirect(`/tasks/${taskId}/edit?error=title`);
   if (description.length < 10) redirect(`/tasks/${taskId}/edit?error=description`);
+  if (!Number.isFinite(points) || points < 1 || points > 10000) redirect(`/tasks/${taskId}/edit?error=points`);
 
   const links = linksRaw.split("\n").map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s));
 
@@ -148,6 +151,7 @@ export async function updateTaskAction(formData: FormData) {
       photoPolicy,
       needsApproval,
       minTotalEarned: minLevel,
+      points,
       audienceParallels: parseParallels(parallels),
     },
   });
