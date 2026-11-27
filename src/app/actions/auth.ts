@@ -86,8 +86,8 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   // Защита от перебора: 8 попыток на IP в минуту и 5 на конкретный e-mail.
   const ipKey = clientKey(headers(), "login-ip");
   const emailKey = `login-email:${parsed.data.email}`;
-  const ipLimit = rateLimit(ipKey, 8, 60_000);
-  const emailLimit = rateLimit(emailKey, 5, 60_000);
+  const ipLimit = rateLimit(ipKey, 20, 60_000);
+  const emailLimit = rateLimit(emailKey, 10, 60_000);
   if (!ipLimit.ok || !emailLimit.ok) {
     return { error: `Слишком много попыток входа. Повторите через ${Math.max(ipLimit.retryAfterSec, emailLimit.retryAfterSec)} с.` };
   }

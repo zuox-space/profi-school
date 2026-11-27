@@ -527,9 +527,14 @@ test("пользователи: карточка с начислением КП 
     fields: [...document.querySelectorAll("input[name]")].map((i) => i.name),
     buttons: [...document.querySelectorAll("button")].map((b) => b.innerText.trim()),
   }));
-  for (const field of ["fullName", "externalId", "maxId", "amount", "comment"]) {
+  for (const field of ["fullName", "email", "externalId", "maxId", "amount", "comment"]) {
     assert.ok(card.fields.includes(field), `есть поле ${field}`);
   }
+  const emailField = await admin.page.evaluate(() => {
+    const el = document.querySelector('input[name="email"]');
+    return el ? { readOnly: el.readOnly, disabled: el.disabled } : null;
+  });
+  assert.deepEqual(emailField, { readOnly: false, disabled: false }, "e-mail можно менять");
   assert.ok(card.buttons.some((b) => /Применить/.test(b)), "есть кнопка начисления");
 
   // начисление

@@ -1,5 +1,11 @@
 /** Человеческие тексты для всплывающих уведомлений (ok/error в адресе страницы). */
 export const FLASH_OK: Record<string, string> = {
+  "user-updated": "Профиль пользователя сохранён.",
+  "user-role": "Роль обновлена.",
+  "user-points": "Курпоинты скорректированы.",
+  "user-status": "Статус доступа изменён.",
+  "user-left": "Ученик отмечен как выбывший.",
+  "user-returned": "Ученик снова в школе.",
   adjust: "Курпоинты скорректированы.",
   approved: "Пользователь подтверждён.",
   archived: "Награда снята с продажи.",
@@ -29,6 +35,14 @@ export const FLASH_OK: Record<string, string> = {
 };
 
 export const FLASH_ERROR: Record<string, string> = {
+  "user-email-format": "E-mail указан неверно — нужен формат name@school.ru.",
+  "user-email-taken": "Этот e-mail уже занят другим пользователем.",
+  "user-class-format": "Класс указывается как 5, 7 или 10А.",
+  "user-amount": "Укажите сумму начисления или списания.",
+  "user-negative": "Списание больше баланса — баланс не может быть отрицательным.",
+  "user-self-role": "Нельзя менять роль самому себе.",
+  "user-self-block": "Нельзя заблокировать самого себя.",
+  "user-not-found": "Пользователь не найден.",
   already: "Это уже сделано.",
   "already-decided": "Отклик уже обработан.",
   "already-reviewed": "Задание уже проверено.",

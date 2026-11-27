@@ -13,24 +13,6 @@ export const dynamic = "force-dynamic";
 
 const ROLE_OPTIONS: Role[] = ["STUDENT", "CURATOR", "ADMIN"];
 
-const OK_MESSAGES: Record<string, string> = {
-  updated: "Профиль сохранён.",
-  role: "Роль изменена.",
-  adjust: "Курпоинты обновлены.",
-  status: "Статус доступа изменён.",
-  left: "Ученик отмечен как выбывший.",
-  returned: "Ученик снова в школе.",
-};
-
-const ERROR_MESSAGES: Record<string, string> = {
-  "class-format": "Класс указывается как 5, 7 или 10А.",
-  amount: "Укажите сумму начисления или списания.",
-  negative: "Списание больше баланса — баланс не может быть отрицательным.",
-  "self-role": "Нельзя менять роль самому себе.",
-  "self-block": "Нельзя заблокировать самого себя.",
-  "not-found": "Пользователь не найден.",
-};
-
 const TYPE_LABEL: Record<string, string> = {
   ACCRUAL: "Начисление за задание",
   BONUS: "Бонус",
@@ -42,10 +24,8 @@ const TYPE_LABEL: Record<string, string> = {
 /** Карточка пользователя: профиль, роль, доступ, привязки и курпоинты. */
 export default async function AdminUserPage({
   params,
-  searchParams,
 }: {
   params: { id: string };
-  searchParams: { ok?: string; error?: string };
 }) {
   const admin = await requireAdmin();
   const user = await prisma.user.findUnique({
@@ -60,9 +40,6 @@ export default async function AdminUserPage({
 
   const isStudent = user.role === "STUDENT";
   const spent = user.totalEarned - user.balance;
-  const okMessage = searchParams.ok ? OK_MESSAGES[searchParams.ok] : null;
-  const errorMessage = searchParams.error ? ERROR_MESSAGES[searchParams.error] || searchParams.error : null;
-
   return (
     <AppShell user={admin} active="/admin/users">
       <div className="mb-3">
@@ -82,16 +59,6 @@ export default async function AdminUserPage({
           .filter(Boolean)
           .join(" · ")}
       />
-
-      {(okMessage || errorMessage) && (
-        <div
-          className={`mb-3 rounded-xl border px-3.5 py-2.5 text-[12.5px] ${
-            errorMessage ? "border-rose-200 bg-rose-50 text-rose-800" : "border-accent-200 bg-accent-50 text-accent-800"
-          }`}
-        >
-          {errorMessage || okMessage}
-        </div>
-      )}
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         {/* профиль */}
@@ -118,8 +85,15 @@ export default async function AdminUserPage({
                 </label>
               )}
               <label className="block">
-                <span className="label text-xs">E-mail</span>
-                <input value={user.email} readOnly disabled className="input py-1.5 text-[13px] opacity-70" />
+                <span className="label text-xs">E-mail (логин)</span>
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  defaultValue={user.email}
+                  autoComplete="off"
+                  className="input py-1.5 text-[13px]"
+                />
               </label>
             </div>
 
