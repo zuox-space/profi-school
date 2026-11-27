@@ -385,27 +385,27 @@ test("история выполнения: ученик видит карточ�
 
   const ui = await student.page.evaluate(() => ({
     title: document.querySelector("h1")?.innerText,
-    cards: document.querySelectorAll("article").length,
+    rows: document.querySelectorAll("a[href^='/tasks/']").length,
     stats: [...document.querySelectorAll(".card")].map((c) => c.innerText).slice(0, 4).join(" | "),
     hasPoints: /\+\d[\d\s]* КП/.test(document.body.innerText),
-    hasDuration: /сделано за/.test(document.body.innerText),
+    hasTaskLink: [...document.querySelectorAll("a[href^='/tasks/']")].every((a) => /к задаче|→/.test(a.innerText)),
     tabs: [...document.querySelectorAll('a[href^="/my-history"]')].map((a) => a.innerText.replace(/\n/g, " ")),
   }));
 
   assert.equal(ui.title, "История выполнения");
-  assert.ok(ui.cards > 0, `карточек в истории: ${ui.cards}`);
+  assert.ok(ui.rows > 0, `строк в истории: ${ui.rows}`);
   assert.ok(ui.stats.includes("Завершено заданий"), "есть сводка");
   assert.ok(ui.hasPoints, "видно начисленные КП");
-  assert.ok(ui.hasDuration, "видно, за сколько справился");
+  assert.equal(ui.hasTaskLink, true, "в каждой строке есть переход к заданию");
   assert.ok(ui.tabs.some((t) => t.startsWith("Завершено")), "есть вкладка «Завершено»");
 
   // вкладка «Завершено» фильтрует карточки
   await visit(student.page, "/my-history?tab=completed");
-  const completedOnly = await student.page.evaluate(() => ({
-    cards: document.querySelectorAll("article").length,
-    allCompleted: [...document.querySelectorAll("article")].every((a) => a.innerText.includes("Завершено")),
-  }));
-  assert.ok(completedOnly.cards > 0 && completedOnly.allCompleted, "во вкладке только завершённые");
+  const completedOnly = await student.page.evaluate(() => {
+    const rows = [...document.querySelectorAll("a[href^='/tasks/']")];
+    return { rows: rows.length, allWithPoints: rows.every((a) => /\+\d/.test(a.innerText)) };
+  });
+  assert.ok(completedOnly.rows > 0 && completedOnly.allWithPoints, "во вкладке только завершённые с начислением");
   await student.close();
 
   const curator = await loginAs(browser, "curator");

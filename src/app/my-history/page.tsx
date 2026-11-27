@@ -93,7 +93,7 @@ export default async function MyHistoryPage({
     <AppShell user={user} active="/my-history">
       <PageHeader
         title="История выполнения"
-        subtitle="Все задания, которые вы брали: как справились, что приложили и сколько курпоинтов получили."
+        subtitle="Коротко: дата и сколько начислено или списано. Полные детали — на странице задания."
         action={
           <Link href="/tasks" className="btn btn-ghost">
             К заданиям
@@ -155,121 +155,40 @@ export default async function MyHistoryPage({
           {filtered.length === 0 ? (
             <EmptyState title="Ничего нет в этой вкладке" text="Выберите другой фильтр — остальные задания остались в истории." />
           ) : (
-            <div className="mt-2 grid gap-3 lg:grid-cols-2">
+            <div className="mt-2 space-y-1.5">
               {filtered.map((application) => {
-                const earned = earnedByApplication.get(application.id) ?? application.task.points;
-                const doneIn = humanGap(application.decidedAt, application.proofAt) ?? humanGap(application.createdAt, application.proofAt);
-                const tone = applicationTone(application.status);
+                const awarded = earnedByApplication.get(application.id) ?? application.task.points;
                 const isCompleted = application.status === "COMPLETED";
+                const isPenalty = application.status === "NO_SHOW";
+                const date = application.completedAt ?? application.proofAt ?? application.createdAt;
 
                 return (
-                  <article key={application.id} className="card overflow-hidden">
-                    <div className="flex items-start gap-3 p-3.5">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-lg">
-                        {application.task.category?.icon || "📋"}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-                          <Link href={`/tasks/${application.taskId}`} className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-brand-900 hover:underline">
-                            {application.task.title}
-                          </Link>
-                          <span className={`badge shrink-0 ${tone}`}>
-                            {isCompleted ? "Завершено" : APPLICATION_STATUS_LABEL[application.status]}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-brand-400">
-                          <span>{application.task.category?.title || "Задание"}</span>
-                          <span>·</span>
-                          <span>событие {formatDate(application.task.eventDate)}</span>
-                          {application.classSnapshot && (
-                            <>
-                              <span>·</span>
-                              <span>класс {application.classSnapshot}</span>
-                            </>
-                          )}
-                        </div>
+                  <Link
+                    key={application.id}
+                    href={`/tasks/${application.taskId}`}
+                    className="card flex items-center gap-3 px-3.5 py-2.5 transition hover:border-brand-300 hover:bg-brand-50/40"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-brand-900 sm:truncate">{application.task.title}</div>
+                      <div className="text-[11px] text-brand-400">
+                        {formatDate(date)}
+                        {application.status !== "COMPLETED" ? ` · ${APPLICATION_STATUS_LABEL[application.status]}` : ""}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-t border-brand-50 px-3.5 py-2.5 text-[12px]">
-                      <div>
-                        <div className="text-[10.5px] uppercase tracking-wide text-brand-400">Результат</div>
-                        {isCompleted ? (
-                          <div className="font-bold text-accent-700">+{formatPoints(earned)} КП</div>
-                        ) : application.status === "SUBMITTED" ? (
-                          <div className="font-semibold text-brand-700">ждёт проверки</div>
-                        ) : application.status === "APPROVED" ? (
-                          <div className="font-semibold text-brand-700">назначено · {formatPoints(application.task.points)} КП</div>
-                        ) : application.status === "NO_SHOW" ? (
-                          <div className="font-semibold text-rose-600">
-                            не выполнено{application.penalty > 0 ? ` · −${formatPoints(application.penalty)} КП` : ""}
-                          </div>
-                        ) : application.status === "PENDING" ? (
-                          <div className="font-semibold text-amber-600">ждёт решения куратора</div>
-                        ) : (
-                          <div className="font-semibold text-brand-500">{APPLICATION_STATUS_LABEL[application.status]}</div>
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-[10.5px] uppercase tracking-wide text-brand-400">Срок</div>
-                        <div className="text-brand-700">
-                          {doneIn
-                            ? `сделано за ${doneIn}`
-                            : application.status === "APPROVED"
-                              ? "ещё не отправлено"
-                              : application.status === "WITHDRAWN"
-                                ? "отклик отозван"
-                                : application.status === "PENDING"
-                                  ? "ждёт назначения"
-                                  : "—"}
-                        </div>
-                      </div>
+                    <div
+                      className={`shrink-0 text-[13px] font-bold ${
+                        isCompleted ? "text-accent-700" : isPenalty ? "text-rose-600" : "text-brand-400"
+                      }`}
+                    >
+                      {isCompleted ? `+${formatPoints(awarded)} КП` : isPenalty ? `−${formatPoints(application.penalty)} КП` : "—"}
                     </div>
 
-                    {application.proofUrl && (
-                      <div className="flex items-center gap-2.5 border-t border-brand-50 px-3.5 py-2.5">
-                        <a href={application.proofUrl} target="_blank" rel="noreferrer noopener" className="shrink-0">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={application.proofUrl}
-                            alt="Подтверждение выполнения"
-                            className="h-12 w-12 rounded-lg border border-brand-100 object-cover"
-                          />
-                        </a>
-                        <div className="text-[11.5px] leading-tight text-brand-500">
-                          Фото-подтверждение приложено
-                          {application.proofAt && <div className="text-brand-400">{formatDate(application.proofAt)}</div>}
-                        </div>
-                      </div>
-                    )}
-
-                    {(application.note || application.message) && (
-                      <div className="space-y-1 border-t border-brand-50 px-3.5 py-2.5 text-[12px]">
-                        {application.note && (
-                          <div className="text-brand-700">
-                            <span className="text-brand-400">Куратор: </span>«{application.note}»
-                          </div>
-                        )}
-                        {application.message && (
-                          <div className="text-brand-500">
-                            <span className="text-brand-400">Ваш комментарий: </span>«{application.message}»
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2 border-t border-brand-50 px-3.5 py-2 text-[11px] text-brand-400">
-                      <span>
-                        {application.completedAt
-                          ? `засчитано ${formatDate(application.completedAt)}`
-                          : `отклик ${formatDate(application.createdAt)}`}
-                        {application.decidedBy?.fullName ? ` · ${application.decidedBy.fullName}` : ""}
-                      </span>
-                      <Link href={`/tasks/${application.taskId}`} className="font-semibold text-brand-600 hover:underline">
-                        к заданию →
-                      </Link>
-                    </div>
-                  </article>
+                    <span className="shrink-0 text-[12px] font-semibold text-brand-600">
+                      <span className="hidden sm:inline">к задаче →</span>
+                      <span className="sm:hidden" aria-label="Перейти к заданию">→</span>
+                    </span>
+                  </Link>
                 );
               })}
             </div>
