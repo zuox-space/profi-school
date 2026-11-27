@@ -113,11 +113,6 @@ export default async function TaskPage({
         <Link href="/tasks" className="text-sm font-medium text-brand-500 hover:text-brand-700">
           ← Все задания
         </Link>
-        {isManager && (
-          <Link href={`/tasks/${task.id}/edit`} className="ml-auto btn btn-ghost px-3 py-1.5 text-[13px]">
-            Редактировать задание
-          </Link>
-        )}
       </div>
 
 
@@ -353,16 +348,25 @@ export default async function TaskPage({
                 </div>
               </div>
 
-              {task.status !== "CANCELLED" && (
-                <form action={cancelTaskAction} className="card card-pad">
-                  <input type="hidden" name="taskId" value={task.id} />
-                  <div className="text-sm font-semibold text-brand-900">Служебные действия</div>
-                  <p className="mt-1 text-xs text-brand-400">
-                    Отмена закроет задание и отклонит необработанные отклики. Уже начисленные КП не отзываются.
-                  </p>
-                  <button className="btn btn-danger mt-3 w-full">Отменить задание</button>
-                </form>
-              )}
+              <div className="card card-pad">
+                <div className="text-sm font-semibold text-brand-900">Действия с заданием</div>
+                <p className="mt-1 text-xs text-brand-400">
+                  Правка меняет описание, дату и сумму начисления. Отмена закроет задание и отклонит необработанные
+                  отклики — уже начисленные КП не отзываются.
+                </p>
+                <Link
+                  href={`/tasks/${task.id}/edit`}
+                  className="btn btn-ghost mt-3 w-full py-2 text-[13px]"
+                >
+                  Редактировать задание
+                </Link>
+                {task.status !== "CANCELLED" && (
+                  <form action={cancelTaskAction} className="mt-2">
+                    <input type="hidden" name="taskId" value={task.id} />
+                    <button className="btn btn-danger w-full">Отменить задание</button>
+                  </form>
+                )}
+              </div>
             </>
           )}
         </div>
