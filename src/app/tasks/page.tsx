@@ -140,44 +140,38 @@ export default async function TasksPage({
               <Link
                 key={t.id}
                 href={`/tasks/${t.id}`}
-                className={`flex flex-col rounded-xl2 border bg-white p-3 transition hover:border-brand-300 hover:shadow-sm ${
+                className={`flex flex-col rounded-xl2 border bg-white p-2.5 transition hover:border-brand-300 hover:shadow-sm ${
                   t.hot ? "border-amber-200" : "border-brand-100"
                 }`}
               >
+                {/* пины сверху: горячее, согласование, фото, статус отклика */}
                 <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-base">
-                    {t.category?.icon || "📌"}
-                  </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-brand-200 px-2 py-1 text-[12px] font-bold leading-none text-brand-900">
-                    <Coin size={14} label={false} />
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
+                    {t.hot && <span className="badge badge-amber">🔥 горячее</span>}
+                    {!t.needsApproval && <span className="badge">без согласования</span>}
+                    {t.photoPolicy === "REQUIRED" && <span className="badge">фото</span>}
+                    {mine ? (
+                      <span className={`badge ${applicationTone(mine.status)}`}>{APPLICATION_STATUS_LABEL[mine.status]}</span>
+                    ) : t.status === "CLOSED" || free <= 0 ? (
+                      <span className="badge">мест нет</span>
+                    ) : (
+                      <span className="badge badge-green">можно откликнуться</span>
+                    )}
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-brand-200 px-1.5 py-0.5 text-[11.5px] font-bold leading-none text-brand-900">
+                    <Coin size={12} label={false} />
                     {formatPoints(t.points)} КП
                   </span>
                 </div>
 
-                <div className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-snug text-brand-900">{t.title}</div>
+                <div className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-brand-900">{t.title}</div>
 
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-brand-400">
                   <span>{formatDate(t.eventDate)}</span>
-                  {isManager && <span>· создано {formatDate(t.createdAt)}</span>}
+                  {t.category?.title && <span>· {t.category.title}</span>}
                   {t.location && <span>· {t.location}</span>}
-                </div>
-
-                <div className="mt-1 text-[11px] text-brand-400">
-                  свободно {free} из {t.slots}
-                  {t.category?.title ? ` · ${t.category.title}` : ""}
-                </div>
-
-                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
-                  {t.hot && <span className="badge badge-amber">🔥 горячее</span>}
-                  {!t.needsApproval && <span className="badge">без согласования</span>}
-                  {t.photoPolicy === "REQUIRED" && <span className="badge">нужно фото</span>}
-                  {mine ? (
-                    <span className={`badge ${applicationTone(mine.status)}`}>{APPLICATION_STATUS_LABEL[mine.status]}</span>
-                  ) : t.status === "CLOSED" || free <= 0 ? (
-                    <span className="badge">мест нет</span>
-                  ) : (
-                    <span className="badge badge-green">можно откликнуться</span>
-                  )}
+                  <span>· свободно {free} из {t.slots}</span>
+                  {isManager && <span>· создано {formatDate(t.createdAt)}</span>}
                 </div>
               </Link>
             );
