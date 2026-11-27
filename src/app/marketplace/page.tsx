@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Alert, EmptyState } from "@/components/ui";
 import { Coin } from "@/components/Icon";
-import { formatDate, formatPoints } from "@/lib/points";
+import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { redeemAction } from "@/app/actions/awards";
 import { AwardPhoto } from "@/components/AwardPhoto";
 import { AwardEditModal } from "@/components/AwardEditModal";
@@ -55,6 +55,7 @@ export default async function MarketplacePage({
     }),
   ]);
 
+  const pendingRedemptions = isStudent ? redemptions.filter((r) => r.status === "ISSUED") : [];
   const awardsSorted = isStudent ? awardsRaw : [...awardsRaw].sort((a, b) => Number(Boolean(a.archivedAt)) - Number(Boolean(b.archivedAt)));
   const awards = onlyAffordable && isStudent ? awardsSorted.filter((a) => a.price <= user.balance && a.stock > 0) : awardsSorted;
 
@@ -85,6 +86,30 @@ export default async function MarketplacePage({
         action={isStudent ? null : <AwardCreateModal />}
       />
 
+
+      {isStudent && pendingRedemptions.length > 0 && (
+        <div className="card mb-3 border-amber-200 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[13px] font-semibold text-brand-900">
+              Ваши награды: заберите у куратора{" "}
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{pendingRedemptions.length}</span>
+            </div>
+            <Link href="/my-awards" className="text-[12px] font-semibold text-brand-600 hover:underline">
+              все мои награды →
+            </Link>
+          </div>
+          <div className="mt-2 space-y-1.5">
+            {pendingRedemptions.slice(0, 3).map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span className="min-w-0 flex-1 truncate font-medium text-brand-800">{r.award.title}</span>
+                <span className="text-[11px] text-brand-400">обмен {formatDateTime(r.createdAt)}</span>
+                <code className="rounded-md bg-brand-900 px-2 py-1 font-mono text-[12px] font-bold tracking-widest text-white">{r.code}</code>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-brand-400">Покажите код куратору — в разделе «Выдача наград» он отметит выдачу.</p>
+        </div>
+      )}
 
       {/* единая панель фильтров: поиск, сортировка, «по карману» */}
       <AutoFilterForm action="/marketplace" className="mb-3 space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">

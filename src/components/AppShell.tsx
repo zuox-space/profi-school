@@ -245,7 +245,7 @@ export async function AppShell({
             ? [
                 { href: "/dashboard", label: "Кабинет", icon: "home" as const },
                 { href: "/tasks", label: "Задания", icon: "clipboard" as const },
-                { href: "/my-awards", label: "Награды", icon: "gift" as const },
+                { href: "/my-history", label: "История", icon: "chart" as const },
                 { href: "/marketplace", label: "Маркетплейс", icon: "gift" as const },
                 { href: "/support", label: "Поддержка", icon: "chat" as const, badge: unreadSupport },
               ]
