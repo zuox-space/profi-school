@@ -508,6 +508,49 @@ test("задание: сумма указывается в задании, а н
   await admin.close();
 });
 
+test("пользователи: карточка с начислением КП и привязками", async () => {
+  const admin = await loginAs(browser, "admin");
+  const before = (await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } })).balance;
+
+  // список: без инлайн-редактирования, строки ведут в карточку
+  assert.equal(await visit(admin.page, "/admin/users"), "/admin/users");
+  const list = await admin.page.evaluate(() => ({
+    rows: document.querySelectorAll("a[href^='/admin/users/']").length,
+    inlineRole: Boolean(document.querySelector("select[name='role']")),
+  }));
+  assert.ok(list.rows > 0, "есть пользователи");
+  assert.equal(list.inlineRole, false, "в списке нет инлайн-селекта роли");
+
+  // карточка
+  assert.equal(await visit(admin.page, `/admin/users/${seededStudent.id}`), `/admin/users/${seededStudent.id}`);
+  const card = await admin.page.evaluate(() => ({
+    fields: [...document.querySelectorAll("input[name]")].map((i) => i.name),
+    buttons: [...document.querySelectorAll("button")].map((b) => b.innerText.trim()),
+  }));
+  for (const field of ["fullName", "externalId", "maxId", "amount", "comment"]) {
+    assert.ok(card.fields.includes(field), `есть поле ${field}`);
+  }
+  assert.ok(card.buttons.some((b) => /Применить/.test(b)), "есть кнопка начисления");
+
+  // начисление
+  await new Promise((r) => setTimeout(r, 1500));
+  await admin.page.type('input[name="amount"]', "50");
+  await admin.page.type('input[name="comment"]', "E2E начисление из карточки");
+  await Promise.all([
+    admin.page.waitForNavigation({ waitUntil: "networkidle2", timeout: 30_000 }).catch(() => null),
+    admin.page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /Применить/.test(b.innerText))?.click()),
+  ]);
+  await new Promise((r) => setTimeout(r, 2500));
+
+  const after = (await prisma.user.findUniqueOrThrow({ where: { id: seededStudent.id } })).balance;
+  assert.equal(after - before, 50, "баланс вырос на указанную сумму");
+
+  // откат
+  await prisma.user.update({ where: { id: seededStudent.id }, data: { balance: before, totalEarned: { decrement: 50 } } });
+  await prisma.transaction.deleteMany({ where: { userId: seededStudent.id, comment: "E2E начисление из карточки" } });
+  await admin.close();
+});
+
 test("ошибки: 404 отрисована, /api/proofs без сессии — 401", async () => {
   const response = await fetch(`${BASE}/api/proofs/test.png`, { redirect: "manual" });
   assert.equal(response.status, 401, "подтверждения закрыты от анонимов");

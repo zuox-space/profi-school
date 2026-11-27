@@ -136,8 +136,8 @@ export async function setRoleAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const role = String(formData.get("role") || "") as Role;
-  if (id === admin.id) redirect("/admin/users?error=self-role");
-  if (!ROLES.includes(role)) redirect("/admin/users?error=not-found");
+  if (id === admin.id) redirect(`/admin/users/${id}?error=self-role`);
+  if (!ROLES.includes(role)) redirect(`/admin/users/${id}?error=not-found`);
 
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) redirect("/admin/users?error=not-found");
@@ -147,7 +147,8 @@ export async function setRoleAction(formData: FormData) {
     data: { actorId: admin.id, action: "ROLE_CHANGED", entity: "User", entityId: id, meta: { role } },
   });
   revalidatePath("/admin");
-  redirect("/admin/users?ok=role");
+  revalidatePath("/admin/users");
+  redirect(`/admin/users/${id}?ok=role`);
 }
 
 /** Редактирование профиля ученика/сотрудника: ФИО, класс, должность, привязки. */
@@ -167,7 +168,7 @@ export async function updateUserAction(formData: FormData) {
   let className: string | null = target.className;
   if (target.role === "STUDENT" && classInput) {
     className = normalizeClassName(classInput);
-    if (!className) redirect("/admin/users?error=class-format");
+    if (!className) redirect(`/admin/users/${id}?error=class-format`);
   }
 
   await prisma.user.update({
@@ -190,7 +191,8 @@ export async function updateUserAction(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/profile");
-  redirect("/admin/users?ok=updated");
+  revalidatePath("/admin/users");
+  redirect(`/admin/users/${id}?ok=updated`);
 }
 
 /** Отметить ученика выбывшим из школы. История и статистика за прошлые периоды сохраняются. */
@@ -220,20 +222,21 @@ export async function markStudentLeftAction(formData: FormData) {
   revalidatePath("/admin/users");
   revalidatePath("/reports");
   revalidatePath("/rating");
-  redirect(back ? "/admin/users?ok=returned" : "/admin/users?ok=left");
+  redirect(back ? `/admin/users/${id}?ok=returned` : `/admin/users/${id}?ok=left`);
 }
 
 export async function blockUserAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const action = String(formData.get("action") || "");
-  if (id === admin.id) redirect("/admin/users?error=self-block");
+  if (id === admin.id) redirect(`/admin/users/${id}?error=self-block`);
   await prisma.user.update({
     where: { id },
     data: { status: action === "block" ? "BLOCKED" : "ACTIVE" },
   });
   revalidatePath("/admin");
-  redirect("/admin/users?ok=status");
+  revalidatePath("/admin/users");
+  redirect(`/admin/users/${id}?ok=status`);
 }
 
 export async function adjustPointsAction(formData: FormData) {
@@ -241,13 +244,13 @@ export async function adjustPointsAction(formData: FormData) {
   const id = String(formData.get("userId") || "");
   const amount = Number(formData.get("amount"));
   const comment = String(formData.get("comment") || "").trim() || "Корректировка администратора";
-  if (!Number.isFinite(amount) || amount === 0) redirect("/admin/users?error=amount");
+  if (!Number.isFinite(amount) || amount === 0) redirect(`/admin/users/${id}?error=amount`);
 
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) redirect("/admin/users?error=not-found");
 
   const nextBalance = user.balance + amount;
-  if (nextBalance < 0) redirect("/admin/users?error=negative");
+  if (nextBalance < 0) redirect(`/admin/users/${id}?error=negative`);
 
   const earned = amount > 0 ? user.totalEarned + amount : user.totalEarned;
 
@@ -272,7 +275,9 @@ export async function adjustPointsAction(formData: FormData) {
   ]);
 
   revalidatePath("/admin");
-  redirect("/admin/users?ok=adjust");
+  revalidatePath("/admin/users");
+  revalidatePath("/profile");
+  redirect(`/admin/users/${id}?ok=adjust`);
 }
 
 export async function saveRateAction(formData: FormData) {
