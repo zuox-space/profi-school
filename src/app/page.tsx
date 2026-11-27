@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-import { Coin, Icon } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { InstallPwa } from "@/components/Pwa";
 import { prisma } from "@/lib/db";
 import { formatPoints } from "@/lib/points";
@@ -69,15 +69,12 @@ export default async function LandingPage() {
 
           <div className="relative flex items-center justify-center">
             <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-ink shadow-xl">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-brand-400">Мой баланс</div>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span className="text-3xl font-bold text-brand-900">1 240</span>
-                    <span className="text-sm font-semibold text-brand-500">КП</span>
-                  </div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-brand-400">Мой баланс</div>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-3xl font-bold text-brand-900">1 240</span>
+                  <span className="text-sm font-semibold text-brand-500">КП</span>
                 </div>
-                <Coin size={52} />
               </div>
               <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-brand-100">
                 <div className="h-full w-[74%] rounded-full bg-gradient-to-r from-accent-500 to-brand-500" />
