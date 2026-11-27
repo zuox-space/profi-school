@@ -17,12 +17,18 @@ export function Logo({ size = 36, className = "" }: { size?: number; className?:
 export function BrandMark({ light = false }: { light?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <Logo size={34} />
+      {/* на телефоне — компактнее, на десктопе — крупнее: шапка выглядит одинаково во всех разделах */}
+      <span className="sm:hidden">
+        <Logo size={26} />
+      </span>
+      <span className="hidden sm:block">
+        <Logo size={34} />
+      </span>
       <div className="leading-tight">
-        <div className={light ? "text-[15px] font-bold text-white" : "text-[15px] font-bold text-brand-800"}>
+        <div className={`whitespace-nowrap text-[13px] font-bold sm:text-[15px] ${light ? "text-white" : "text-brand-800"}`}>
           Школьные дела
         </div>
-        <div className={light ? "text-xs font-medium text-brand-200" : "text-xs font-medium text-brand-500"}>
+        <div className={`hidden whitespace-nowrap text-xs font-medium sm:block ${light ? "text-brand-200" : "text-brand-500"}`}>
           школа № 1298
         </div>
       </div>

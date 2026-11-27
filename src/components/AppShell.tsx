@@ -185,10 +185,9 @@ export async function AppShell({
         <div className="flex min-w-0 flex-1 flex-col">
           {/* мобильная шапка */}
           <header className="sticky top-0 z-20 border-b border-brand-100 bg-white/95 backdrop-blur md:hidden">
-            <div className="flex items-center justify-between gap-2 px-3 py-2">
-              <Link href="/dashboard" className="flex min-w-0 items-center gap-2 py-0.5">
-                <Logo size={26} />
-                <span className="truncate text-[13px] font-bold text-brand-800">Школьные дела</span>
+            <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+              <Link href="/dashboard" className="flex min-w-0 shrink items-center py-0.5">
+                <BrandMark />
               </Link>
 
               <div className="flex shrink-0 items-center gap-1.5">

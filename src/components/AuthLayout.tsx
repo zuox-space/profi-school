@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandMark, Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Icon } from "@/components/Icon";
 
 const points = [
@@ -20,13 +20,15 @@ export function AuthLayout({
   wide?: boolean;
 }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="flex min-h-screen flex-col">
+      <SiteHeader>
+        <Link href="/" className="tap rounded-lg border border-brand-200 px-3 py-1.5 text-[12.5px] font-semibold text-brand-700 hover:bg-brand-50">
+          На главную
+        </Link>
+      </SiteHeader>
+      <div className="grid flex-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <div className="relative z-10 hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 p-8 text-white lg:flex">
         <div className="hero-grid absolute inset-0 opacity-60" />
-        <Link href="/" className="relative">
-          <BrandMark light />
-        </Link>
-
         
         <div className="relative">
           <h2 className="max-w-md text-2xl font-bold leading-tight">
@@ -63,12 +65,6 @@ export function AuthLayout({
           
 
 
-          {/* шапка — первой строкой, ближе к верхнему краю */}
-          <div className="mb-3 flex items-center gap-2.5 lg:hidden">
-            <Logo size={32} />
-            <div className="text-[13px] font-bold text-brand-800">Школьные дела · № 1298</div>
-          </div>
-
           {/* на мобильном тигрёнок слева у края, в потоке — не перекрывает форму */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -89,6 +85,7 @@ export function AuthLayout({
             Школа № 1298 · «Школьные дела» · курпоинты за добрые дела
           </p>
         </div>
+      </div>
       </div>
     </div>
   );

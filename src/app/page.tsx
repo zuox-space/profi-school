@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Icon } from "@/components/Icon";
 import { InstallPwa } from "@/components/Pwa";
 import { prisma } from "@/lib/db";
@@ -18,25 +19,14 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <header className="border-b border-brand-100">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-3">
-            <Logo size={40} />
-            <div className="leading-tight">
-              <div className="text-[15px] font-bold text-brand-800">Школьные дела</div>
-              <div className="text-xs font-medium text-brand-500">ГБОУ Школа № 1298</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex">
-              <InstallPwa />
-            </span>
-            <Link href="/login" className="btn btn-primary">
-              Войти
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader>
+        <span className="hidden sm:inline-flex">
+          <InstallPwa />
+        </span>
+        <Link href="/login" className="btn btn-primary px-4 py-1.5 text-[13px]">
+          Войти
+        </Link>
+      </SiteHeader>
 
       <section className="hero-wrap relative">
       <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 text-white">
