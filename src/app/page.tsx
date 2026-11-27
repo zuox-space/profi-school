@@ -31,11 +31,8 @@ export default async function LandingPage() {
             <span className="hidden sm:inline-flex">
               <InstallPwa />
             </span>
-            <Link href="/login" className="btn btn-ghost">
+            <Link href="/login" className="btn btn-primary">
               Войти
-            </Link>
-            <Link href="/register" className="btn btn-primary">
-              Регистрация
             </Link>
           </div>
         </div>
