@@ -193,12 +193,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                           {formatDate(a.task.eventDate)} · {formatPoints(a.task.points)} КП
                         </div>
                       </div>
-                      <span
-                        className={`badge shrink-0 ${
-                          a.task.photoPolicy === "REQUIRED" ? "badge-amber" : "badge-green"
-                        }`}
-                      >
-                        {a.task.photoPolicy === "REQUIRED" ? "нужно фото" : "вы назначены"}
+                      <span className={`badge shrink-0 ${a.task.needsApproval ? "badge-green" : "badge-blue"}`}>
+                        {a.task.needsApproval ? "вы назначены" : "вы взяли"}
                       </span>
                     </Link>
                   ))}
