@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { TaskFilters } from "@/components/TaskFilters";
 import { Coin } from "@/components/Icon";
 import { Alert, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -95,90 +96,20 @@ export default async function TasksPage({
         </Alert>
       )}
 
-      <form action="/tasks" className="mb-3 space-y-2 sm:flex sm:flex-wrap sm:items-end sm:gap-2 sm:space-y-0">
-        <div className="min-w-0 sm:w-56">
-          <label className="label whitespace-nowrap text-xs" htmlFor="q">
-            Поиск
-          </label>
-          <input id="q" name="q" defaultValue={q} className="input w-full py-2 text-[13px] sm:py-1.5" placeholder="квест, субботник…" />
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-          <div className="min-w-0">
-            <label className="label whitespace-nowrap text-xs" htmlFor="from">
-              Дата с
-            </label>
-            <input id="from" name="from" type="date" defaultValue={searchParams.from || ""} className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5" />
-          </div>
-          <div className="min-w-0">
-            <label className="label whitespace-nowrap text-xs" htmlFor="to">
-              по
-            </label>
-            <input id="to" name="to" type="date" defaultValue={searchParams.to || ""} className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5" />
-          </div>
-        </div>
-        {isManager && (
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-            <div className="min-w-0">
-              <label className="label whitespace-nowrap text-xs" htmlFor="cs">
-                Создано с
-              </label>
-              <input
-                id="cs"
-                name="cs"
-                type="date"
-                defaultValue={searchParams.cs || ""}
-                className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5"
-              />
-            </div>
-            <div className="min-w-0">
-              <label className="label whitespace-nowrap text-xs" htmlFor="ce">
-                Создано по
-              </label>
-              <input
-                id="ce"
-                name="ce"
-                type="date"
-                defaultValue={searchParams.ce || ""}
-                className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5"
-              />
-            </div>
-          </div>
-        )}
-        <div className="min-w-0">
-          <label className="label whitespace-nowrap text-xs" htmlFor="cat">
-            Категория
-          </label>
-          <select id="cat" name="cat" defaultValue={categoryId} className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5">
-            <option value="">Все</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {c.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-end gap-2">          <div className="min-w-0 flex-1 sm:flex-none">
-            <label className="label whitespace-nowrap text-xs" htmlFor="status">
-              Статус
-            </label>
-            <select id="status" name="status" defaultValue={status} className="input w-full py-2 text-[13px] sm:w-auto sm:py-1.5">
-              <option value="">Все</option>
-              <option value="OPEN">Набор открыт</option>
-              <option value="CLOSED">Набор закрыт</option>
-              {isManager && <option value="CANCELLED">Отменено</option>}
-            </select>
-          </div>
-          <button className="btn btn-primary min-h-[38px] shrink-0 px-4 py-2 text-[13px] sm:min-h-[34px] sm:py-1.5">Показать</button>
-        </div>
-        <div className="flex items-center gap-2">
-          {filtered && (
-            <a href="/tasks" className="tap text-[13px] font-semibold text-brand-600 hover:underline">
-              сбросить
-            </a>
-          )}
-          <span className="ml-auto text-xs text-brand-400 sm:ml-0">заданий: {tasks.length}</span>
-        </div>
-      </form>
+      <TaskFilters
+        categories={categories.map((category) => ({ id: category.id, title: category.title, icon: category.icon }))}
+        isManager={isManager}
+        total={tasks.length}
+        initial={{
+          q,
+          cat: categoryId,
+          status,
+          from: searchParams.from || "",
+          to: searchParams.to || "",
+          cs: searchParams.cs || "",
+          ce: searchParams.ce || "",
+        }}
+      />
 
       {tasks.length === 0 ? (
         <EmptyState
