@@ -57,19 +57,20 @@ export function AuthLayout({
           aria-hidden
           className="pointer-events-none absolute left-0 top-[34%] z-20 hidden w-[270px] max-w-none -translate-x-[12px] select-none drop-shadow-[0_12px_22px_rgba(0,20,35,0.18)] lg:block"
         />
-        {/* на мобильном — внизу, чтобы не перекрывать форму */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/tiger-right.png"
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-0 z-0 w-[190px] max-w-none -translate-x-1/2 select-none opacity-95 lg:hidden"
-        />
         <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -top-24 left-1/2 h-64 w-[min(560px,100%)] -translate-x-1/2 rounded-full bg-brand-100/60 blur-3xl" /></div>
 
-        <div className={`relative mt-auto mb-auto w-full pt-[150px] ${wide ? "max-w-md" : "max-w-sm"} lg:pt-0`}>
+        <div className={`relative mb-auto w-full lg:my-auto ${wide ? "max-w-md" : "max-w-sm"}`}>
           
 
+
+          {/* на мобильном тигрёнок стоит сверху по центру, в потоке — не перекрывает форму */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/tiger-right.png"
+            alt=""
+            aria-hidden
+            className="mx-auto mb-4 w-[148px] max-w-none select-none opacity-95 lg:hidden"
+          />
 
           <div className="mb-6 flex items-center gap-3 lg:hidden">
             <Logo size={36} />
