@@ -215,7 +215,7 @@ export default async function AdminUserPage({
                 <input
                   name="amount"
                   type="number"
-                  step="5"
+                  step="1"
                   required
                   className="input py-1.5 text-[13px]"
                   placeholder="50 или -30"

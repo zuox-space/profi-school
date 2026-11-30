@@ -71,7 +71,7 @@ export default async function NewTaskPage({ searchParams }: { searchParams: { er
                 type="number"
                 min="5"
                 max="10000"
-                step="5"
+                step="1"
                 defaultValue="100"
                 required
                 className="input"
