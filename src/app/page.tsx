@@ -60,7 +60,7 @@ export default async function LandingPage() {
 
           </div>
 
-          <div className="relative flex items-center justify-center">
+          <div className="relative mt-9 flex items-center justify-center sm:mt-0">
             {/* зверюшки свисают сверху над карточкой — как на десктопе, только на телефоне */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -68,7 +68,7 @@ export default async function LandingPage() {
               alt=""
               aria-hidden
               className="pointer-events-none absolute left-1/2 z-10 w-[220px] max-w-[78%] -translate-x-1/2 select-none sm:hidden"
-              style={{ bottom: "calc(100% - 34px)" }}
+              style={{ bottom: "calc(100% - 20px)" }}
             />
             <div className="relative z-20 w-full rounded-2xl bg-white p-4 text-ink shadow-xl sm:max-w-xs">
               <div>
