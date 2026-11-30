@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // в Docker собираем standalone-каталог; локально (Windows) — обычная сборка
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  images: { unoptimized: true },
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },
