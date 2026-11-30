@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRealtimeEvent } from "@/components/realtime/useRealtimeEvent";
 
 /**
- * Точка/счётчик непрочитанного у колокольчика и в нижнем меню.
- * Обновляется по SSE сразу, как только пришло уведомление или сообщение поддержки.
+ * Индикатор непрочитанного: точка на колокольчике или цифра в нижнем меню.
+ * Обновляется по SSE и синхронизируется с серверным значением после router.refresh.
+ * Важно: при нуле не рисует НИЧЕГО — пустая красная «таблетка» выглядела как
+ * «точка висит всегда» (регрессия обёртки в AppShell).
  */
 export function InboxLive({
   kind,
@@ -19,6 +21,10 @@ export function InboxLive({
 }) {
   const [value, setValue] = useState(initial);
 
+  useEffect(() => {
+    setValue(initial);
+  }, [initial]);
+
   const apply = (next: number) => {
     if (next === value) return;
     setValue(next);
@@ -30,11 +36,16 @@ export function InboxLive({
   if (value <= 0) return null;
 
   if (variant === "dot") {
-    return <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden />;
+    return (
+      <span
+        className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white"
+        aria-hidden
+      />
+    );
   }
 
   return (
-    <span className="absolute right-1 top-0.5 rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-4 text-white">
+    <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
       {value > 9 ? "9+" : value}
     </span>
   );

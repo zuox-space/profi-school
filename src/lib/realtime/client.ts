@@ -93,6 +93,12 @@ function closeIfIdle(): void {
 
 /** Подписка на событие; возвращает функцию отписки. */
 export function subscribe(event: RealtimeEvent, handler: Handler): () => void {
+  // новая страница / новое действие — снова пробуем подключиться,
+  // даже если предыдущая попытка получила 401 (сессия могла обновиться)
+  if (disabled) {
+    disabled = false;
+  }
+
   const bucket = listeners.get(event) ?? new Set<Handler>();
   bucket.add(handler);
   listeners.set(event, bucket);

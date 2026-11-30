@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canVerify, isAdmin } from "@/lib/roles";
 import { activeConnections, subscribe } from "@/lib/realtime/bus";
+import { unreadCounts } from "@/lib/notifications/unread";
 import { isForUser } from "@/lib/realtime/audience";
 
 export const dynamic = "force-dynamic";
@@ -22,17 +23,14 @@ type Snapshot = {
 };
 
 async function buildSnapshot(userId: string, role: string): Promise<Snapshot> {
-  const [user, pendingUsers, pendingVerification, notifications, support] = await Promise.all([
+  const [user, pendingUsers, pendingVerification, unread] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { balance: true, totalEarned: true, level: true },
     }),
     isAdmin(role as never) ? prisma.user.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
     canVerify(role as never) ? prisma.taskApplication.count({ where: { status: "SUBMITTED" } }) : Promise.resolve(0),
-    prisma.notification.count({ where: { userId, readAt: null } }),
-    role === "STUDENT"
-      ? prisma.supportMessage.count({ where: { readAt: null, fromStaff: true, thread: { userId } } })
-      : prisma.supportMessage.count({ where: { readAt: null, fromStaff: false } }),
+    unreadCounts({ id: userId, role: role as never }),
   ]);
 
   return {
@@ -41,8 +39,8 @@ async function buildSnapshot(userId: string, role: string): Promise<Snapshot> {
     level: user.level || "Новичок",
     pendingUsers,
     pendingVerification,
-    notifications,
-    support,
+    notifications: unread.notifications,
+    support: unread.support,
   };
 }
 

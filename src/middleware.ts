@@ -1,7 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 
-const PROTECTED = ["/dashboard", "/deeds", "/tasks", "/marketplace", "/rating", "/profile", "/admin", "/reports"];
+/**
+ * Все разделы, где нужна сессия. Раньше список был неполным, из-за чего
+ * /notifications, /support, /my-* и /applications через 15 минут простоя
+ * выкидывали на /login, хотя refresh-cookie жила.
+ */
+const PROTECTED = [
+  "/dashboard",
+  "/deeds",
+  "/tasks",
+  "/marketplace",
+  "/rating",
+  "/profile",
+  "/admin",
+  "/reports",
+  "/notifications",
+  "/support",
+  "/applications",
+  "/my-applications",
+  "/my-awards",
+  "/my-history",
+  "/history",
+];
+
+const PUBLIC = ["/", "/login", "/register", "/rules", "/terms", "/offline"];
+
 const ACCESS_TTL = 60 * 15;
 const REFRESH_TTL = 60 * 60 * 24 * 30;
 
@@ -25,8 +49,8 @@ async function sign(payload: { sub: string; role: string; type: string }, ttl: n
 async function verify(token: string, type: "access" | "refresh") {
   try {
     const { payload } = await jwtVerify(token, secretKey());
-    if (!payload.sub || payload.type !== type) return null;
-    return { sub: payload.sub as string, role: String(payload.role || "") };
+    if (payload.type !== type) return null;
+    return { sub: String(payload.sub || ""), role: String(payload.role || "") };
   } catch {
     return null;
   }
@@ -37,8 +61,7 @@ export async function middleware(req: NextRequest) {
 
   // ---------------------------------------------------------------
   // Уведомления о результате действия (?ok=/?error=) никогда не должны
-  // попадать в адресную строку: перехватываем их здесь, кладём в cookie
-  // и сразу редиректим на чистый URL. Клиент покажет тост из cookie.
+  // попадать в адресную строку: перехватываем, кладём в cookie и уходим на чистый URL.
   // ---------------------------------------------------------------
   const flashOk = req.nextUrl.searchParams.get("ok");
   const flashError = req.nextUrl.searchParams.get("error");
@@ -57,17 +80,16 @@ export async function middleware(req: NextRequest) {
     return response;
   }
 
-  // Без AUTH_SECRET сессию проверить нельзя — не пускаем в приватные разделы
-  // вместо того, чтобы молча принимать токены с пустым ключом.
-  if (!process.env.AUTH_SECRET && pathname !== "/api/auth/refresh") {
-    const failUrl = req.nextUrl.clone();
-    failUrl.pathname = "/login";
-    failUrl.searchParams.set("error", "server");
-    return NextResponse.redirect(failUrl);
+  const isPublic = PUBLIC.some((p) => pathname === p) || pathname.startsWith("/api/");
+
+  // Без AUTH_SECRET сессию проверить нельзя. Раньше здесь был редирект на
+  // /login?error=server, а блок flash выше чистил ?error= — получался
+  // бесконечный цикл редиректов на всём сайте. Теперь просто не пускаем.
+  if (!process.env.AUTH_SECRET) {
+    if (isPublic) return NextResponse.next();
+    return new NextResponse("Сервер не настроен: отсутствует AUTH_SECRET", { status: 503 });
   }
 
-
-  // публичный эндпоинт обновления токенов
   if (pathname === "/api/auth/refresh") return NextResponse.next();
 
   if (!PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
@@ -79,7 +101,7 @@ export async function middleware(req: NextRequest) {
 
   if (access && (await verify(access, "access"))) return NextResponse.next();
 
-  // access истёк — пробуем refresh и молча выдаём новую пару
+  // access истёк — молча выдаём новую пару по refresh
   if (refresh) {
     const session = await verify(refresh, "refresh");
     if (session) {
@@ -89,7 +111,12 @@ export async function middleware(req: NextRequest) {
       ]);
 
       const response = NextResponse.next();
-      const opts = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
+      const opts = {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      };
       response.cookies.set("kp_session", newAccess, { ...opts, maxAge: ACCESS_TTL });
       response.cookies.set("kp_refresh", newRefresh, { ...opts, maxAge: REFRESH_TTL });
       return response;

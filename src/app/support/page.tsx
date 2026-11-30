@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { PageRealtime } from "@/components/realtime/PageRealtime";
@@ -8,6 +9,7 @@ import { isStaff } from "@/lib/roles";
 import { sendSupportMessageAction } from "@/app/actions/social";
 import { ChatForm } from "@/components/ChatForm";
 import { ChatScroll } from "@/components/ChatScroll";
+import { AutoReadSupport } from "@/components/realtime/AutoReadSupport";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +26,22 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
       })
     : [];
 
-  const activeId = staff ? searchParams.thread || threads[0]?.id : undefined;
+  // Активный диалог сотрудника должен жить в адресе: иначе любой refresh
+  // пересортировывает список и открывает ЧУЖОЙ чат — это и было «промигивание».
+  if (staff && !searchParams.thread && threads[0]) {
+    redirect(`/support?thread=${threads[0].id}`);
+  }
+  const activeId = staff ? searchParams.thread : undefined;
   const thread = staff
     ? activeId
       ? await prisma.supportThread.findUnique({ where: { id: activeId }, include: { user: true } })
       : null
-    : await prisma.supportThread.findFirst({ where: { userId: user.id }, include: { user: true }, orderBy: { updatedAt: "desc" } });
+    : searchParams.thread
+      ? await prisma.supportThread.findFirst({
+          where: { id: searchParams.thread, userId: user.id },
+          include: { user: true },
+        })
+      : await prisma.supportThread.findFirst({ where: { userId: user.id }, include: { user: true }, orderBy: { updatedAt: "desc" } });
 
   const messages = thread
     ? await prisma.supportMessage.findMany({ where: { threadId: thread.id }, orderBy: { createdAt: "asc" }, take: 200 })
@@ -37,6 +49,7 @@ export default async function SupportPage({ searchParams }: { searchParams: { th
 
   return (
     <AppShell user={user} active="/support">
+      {thread && <AutoReadSupport threadId={thread.id} />}
       <PageHeader
         title="Поддержка"
         subtitle={staff ? "Обращения учеников. Ответьте — ученик увидит сообщение и уведомление." : "Задайте вопрос куратору: он ответит здесь и в уведомлениях."}

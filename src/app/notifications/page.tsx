@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { formatDateTime } from "@/lib/points";
 import { markNotificationsReadAction } from "@/app/actions/social";
+import { AutoReadNotifications } from "@/components/realtime/AutoReadNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -13,50 +14,31 @@ const TITLE: Record<string, string> = {
   SUPPORT: "Ответ поддержки",
 };
 
-export default async function NotificationsPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function NotificationsPage() {
   const user = await requireUser();
-  const tab = searchParams.tab === "read" ? "read" : "unread";
 
   const [items, unread] = await Promise.all([
     prisma.notification.findMany({
-      where: { userId: user.id, ...(tab === "unread" ? { readAt: null } : { readAt: { not: null } }) },
+      where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
   ]);
 
-
   return (
     <AppShell user={user} active="/notifications">
+      {/* отметка о прочтении ставится после монтирования, а не в рендере:
+          иначе она срабатывала на префетче ссылки и гасила бейджи «сами по себе» */}
+      <AutoReadNotifications />
       <PageHeader
         title="Уведомления"
-        subtitle={unread > 0 ? `Непрочитанных: ${unread}. Нажмите на уведомление, чтобы перейти к заданию.` : "Все уведомления прочитаны."}
+        subtitle={
+          unread > 0
+            ? `Новых: ${unread}. Отмечены прочитанными.`
+            : "Все уведомления прочитаны."
+        }
       />
-
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1">
-          <Link
-            href="/notifications"
-            className={`rounded-lg px-2.5 py-1 text-[12.5px] font-medium ${tab === "unread" ? "bg-brand-700 text-white" : "text-brand-600 hover:bg-brand-50"}`}
-          >
-            Непрочитанные{unread > 0 ? ` · ${unread}` : ""}
-          </Link>
-          <Link
-            href="/notifications?tab=read"
-            className={`rounded-lg px-2.5 py-1 text-[12.5px] font-medium ${tab === "read" ? "bg-brand-700 text-white" : "text-brand-600 hover:bg-brand-50"}`}
-          >
-            Прочитанные
-          </Link>
-        </div>
-        {unread > 0 && (
-          <form action={markNotificationsReadAction}>
-            <button className="tap rounded-lg border border-brand-200 px-2.5 py-1 text-[12px] font-semibold text-brand-700 hover:bg-brand-50">
-              Прочитать все
-            </button>
-          </form>
-        )}
-      </div>
 
       <div className="card divide-y divide-brand-50">
         {items.length === 0 && <div className="px-4 py-6 text-[13px] text-brand-400">Здесь пока пусто.</div>}
@@ -64,7 +46,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <div key={n.id} className="flex flex-wrap items-start gap-2.5 px-3.5 py-2.5">
             <span className="text-base leading-5">{n.type === "SUPPORT" ? "💬" : n.type === "TASK_ASSIGNED" ? "✅" : "🔔"}</span>
             <div className="min-w-0 flex-1">
-              <div className={`text-[13px] ${n.readAt ? "text-brand-600" : "font-semibold text-brand-900"}`}>{n.title || TITLE[n.type] || "Уведомление"}</div>
+              <div className={`text-[13px] ${n.readAt ? "text-brand-600" : "font-semibold text-brand-900"}`}>
+                {n.title || TITLE[n.type] || "Уведомление"}
+              </div>
               <div className="line-clamp-2 text-[12px] leading-snug text-brand-500">{n.body}</div>
               <div className="text-[11px] text-brand-400">{formatDateTime(n.createdAt)}</div>
             </div>
@@ -84,7 +68,6 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           </div>
         ))}
       </div>
-
     </AppShell>
   );
 }

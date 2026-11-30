@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { publishNotifications } from "@/lib/realtime/publish";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,10 @@ export default async function NotificationOpenPage({ params }: { params: { id: s
 
   if (!notification.readAt) {
     await prisma.notification.update({ where: { id: notification.id }, data: { readAt: new Date() } });
+    await publishNotifications(user.id);
   }
 
-  redirect(notification.link || "/notifications");
+  // только внутренние пути: иначе уведомление становится open redirect
+  const link = notification.link && /^\/(?![\/])/.test(notification.link) ? notification.link : "/notifications";
+  redirect(link);
 }

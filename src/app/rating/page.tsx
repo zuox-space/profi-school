@@ -39,21 +39,21 @@ export default async function RatingPage({ searchParams }: { searchParams: { q?:
   });
 
   const myPlace = await prisma.user.count({
-    where: { status: "ACTIVE", role: "STUDENT", totalEarned: { gt: user.totalEarned } },
-  });
-
-  const classStats = await prisma.user.groupBy({
-    by: ["className"],
-    where: { status: "ACTIVE", role: "STUDENT", className: { not: null } },
-    _sum: { totalEarned: true },
-    _count: { _all: true },
+    where: { status: "ACTIVE", role: "STUDENT", hideFromRating: false, totalEarned: { gt: user.totalEarned } },
   });
 
   // второй рейтинг: надёжность = выполнено / (назначено + невыполнено)
-  const apps = await prisma.taskApplication.findMany({
-    where: { status: { in: ["APPROVED", "COMPLETED", "NO_SHOW"] }, student: { status: "ACTIVE", leftAt: null } },
-    select: { studentId: true, status: true, student: { select: { id: true, fullName: true, nickname: true, className: true } } },
-  });
+  const apps = tab === "reliability"
+    ? await prisma.taskApplication.findMany({
+        take: 2000,
+        where: { status: { in: ["APPROVED", "COMPLETED", "NO_SHOW"] }, student: { status: "ACTIVE", leftAt: null } },
+        select: {
+          studentId: true,
+          status: true,
+          student: { select: { id: true, fullName: true, nickname: true, className: true } },
+        },
+      })
+    : [];
   const relMap = new Map<string, { id: string; name: string; className: string | null; approved: number; completed: number; noShow: number }>();
   for (const a of apps) {
     const row = relMap.get(a.studentId) || {

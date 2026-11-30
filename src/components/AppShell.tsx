@@ -7,6 +7,7 @@ import { logoutAction } from "@/app/actions/auth";
 import { ROLE_LABEL, canIssue, canVerify, isAdmin } from "@/lib/roles";
 import { formatPoints } from "@/lib/points";
 import { getLevels, levelForWith } from "@/lib/levels";
+import { unreadCounts } from "@/lib/notifications/unread";
 import { BalanceLive } from "@/components/realtime/BalanceLive";
 import { NavBadgeLive } from "@/components/realtime/NavBadgeLive";
 import { InboxLive } from "@/components/realtime/InboxLive";
@@ -25,9 +26,15 @@ export async function AppShell({
   children: React.ReactNode;
   pendingAdmin?: number;
 }) {
-  const [pendingUsers, pendingVerification] = await Promise.all([
-    isAdmin(user.role) ? prisma.user.count({ where: { status: "PENDING" } }) : 0,
-    canVerify(user.role) ? prisma.taskApplication.count({ where: { status: "SUBMITTED" } }) : 0,
+  // Одна волна запросов вместо трёх: каждая лишняя волна — это +1 RTT к каждой странице
+  // (и к каждому router.refresh, которых бывает несколько за одно действие).
+  const [{ notifications: unreadNotifications, support: unreadSupport }, pendingUsers, pendingVerification, levels] = await Promise.all([
+    unreadCounts({ id: user.id, role: user.role }),
+    isAdmin(user.role) && pendingAdmin === undefined
+      ? prisma.user.count({ where: { status: "PENDING" } })
+      : Promise.resolve(pendingAdmin ?? 0),
+    canVerify(user.role) ? prisma.taskApplication.count({ where: { status: "SUBMITTED" } }) : Promise.resolve(0),
+    getLevels(),
   ]);
 
   const allItems: NavItem[] = [
@@ -48,13 +55,6 @@ export async function AppShell({
       ]
     : [];
 
-  const levels = await getLevels();
-  const [unreadNotifications, unreadSupport] = await Promise.all([
-    prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-    user.role === "STUDENT"
-      ? prisma.supportMessage.count({ where: { readAt: null, fromStaff: true, thread: { userId: user.id } } })
-      : prisma.supportMessage.count({ where: { readAt: null, fromStaff: false } }),
-  ]);
   const level = levelForWith(user.totalEarned, levels);
 
   return (
@@ -280,13 +280,9 @@ export async function AppShell({
               <span className="relative">
                 <Icon name={item.icon} className="h-[19px] w-[19px]" />
                 {item.href === "/notifications" ? (
-                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
-                    <InboxLive kind="notifications" initial={unreadNotifications} variant="count" />
-                  </span>
+                  <InboxLive kind="notifications" initial={unreadNotifications} variant="count" />
                 ) : item.href === "/support" ? (
-                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
-                    <InboxLive kind="support" initial={unreadSupport} variant="count" />
-                  </span>
+                  <InboxLive kind="support" initial={unreadSupport} variant="count" />
                 ) : "badge" in item && (item.badge ?? 0) > 0 ? (
                   <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
                     {(item.badge ?? 0) > 9 ? "9+" : item.badge}

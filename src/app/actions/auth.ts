@@ -23,6 +23,11 @@ const registerSchema = z.object({
 });
 
 export async function registerAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  // без лимита регистрация превращается в бесплатный генератор заявок
+  if (!rateLimit(clientKey(headers(), "reg-ip"), 5, 600_000).ok) {
+    return { error: "Слишком много заявок с этого адреса. Попробуйте позже." };
+  }
+
   const parsed = registerSchema.safeParse({
     fullName: String(formData.get("fullName") || "").trim(),
     email: String(formData.get("email") || "").trim().toLowerCase(),
@@ -87,7 +92,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   // Защита от перебора: 8 попыток на IP в минуту и 5 на конкретный e-mail.
   const ipKey = clientKey(headers(), "login-ip");
   const emailKey = `login-email:${parsed.data.email}`;
-  const ipLimit = rateLimit(ipKey, 20, 60_000);
+  const ipLimit = rateLimit(ipKey, 50, 60_000);
   const emailLimit = rateLimit(emailKey, 10, 60_000);
   if (!ipLimit.ok || !emailLimit.ok) {
     return { error: `Слишком много попыток входа. Повторите через ${Math.max(ipLimit.retryAfterSec, emailLimit.retryAfterSec)} с.` };
@@ -110,6 +115,8 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   }
 
   resetRateLimit(`login-email:${parsed.data.email}`);
+  // не держим «занятый» IP-счётчик после успешного входа (компьютерный класс за NAT)
+  resetRateLimit(ipKey);
   await createSession(user.id, user.role);
   // сотрудник, которому выдали разовый пароль, сначала меняет его
   if (user.mustChangePassword) flashRedirect("/profile", "error", "password-required");

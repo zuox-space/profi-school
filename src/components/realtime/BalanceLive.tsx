@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRealtimeEvent } from "@/components/realtime/useRealtimeEvent";
 
 /**
@@ -17,6 +17,12 @@ export function BalanceLive({
   suffix?: string;
 }) {
   const [value, setValue] = useState(initial);
+
+  // сервер прислал новое значение (router.refresh) — подхватываем его,
+  // иначе цифра в хедере расходится с данными страницы
+  useEffect(() => {
+    setValue(initial);
+  }, [initial]);
 
   const apply = (next: number) => {
     if (next === value) return; // защита от лишних ре-рендеров

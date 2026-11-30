@@ -2,6 +2,7 @@ import "server-only";
 import type { ApplicationStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { publish } from "@/lib/realtime/bus";
+import { unreadCounts } from "@/lib/notifications/unread";
 
 /**
  * Смысловые публикаторы: чтобы в экшенах не собирать payload вручную
@@ -45,22 +46,18 @@ export async function publishCounts(): Promise<void> {
 }
 
 export function publishSupportMessage(params: { threadId: string; userId: string; fromStaff: boolean }): void {
-  publish("support.message", params, { userIds: [params.userId], staff: true });
+  publish(
+    "support.message",
+    params,
+    params.fromStaff ? { userIds: [params.userId] } : { staff: true },
+  );
 }
 
 /** Непрочитанные уведомления и сообщения поддержки конкретного пользователя. */
 export async function publishNotifications(userId: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
   if (!user) return;
 
-  const [notifications, support] = await Promise.all([
-    prisma.notification.count({ where: { userId, readAt: null } }),
-    prisma.supportMessage.count({
-      where: user.role === "STUDENT"
-        ? { readAt: null, fromStaff: true, thread: { userId } }
-        : { readAt: null, fromStaff: false },
-    }),
-  ]);
-
-  publish("notifications.updated", { notifications, support }, { userIds: [userId] });
+  const counts = await unreadCounts({ id: user.id, role: user.role });
+  publish("notifications.updated", counts, { userIds: [userId] });
 }

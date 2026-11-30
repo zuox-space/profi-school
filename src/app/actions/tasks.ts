@@ -23,7 +23,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canManageTasks } from "@/lib/roles";
 import { levelFor } from "@/lib/points";
 import { parseLinks, parseParallels } from "@/lib/taskForm";
-import { notify } from "@/app/actions/social";
+import { notify } from "@/lib/notifications/notify";
 import type { ChatState } from "@/components/ChatForm";
 
 async function manager() {
@@ -300,7 +300,7 @@ export async function uploadProofAction(formData: FormData) {
 export async function sendMessageAction(_prev: ChatState, formData: FormData): Promise<ChatState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Нужно войти в систему." };
-  if (!rateLimit(`chat:${user.id}`, 30, 60_000).ok) {
+  if (!rateLimit(`chat-task:${user.id}`, 30, 60_000).ok) {
     return { error: "Слишком много сообщений — подождите минуту." };
   }
 

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -6,6 +7,7 @@ import { AdminAlerts } from "@/components/AdminNav";
 import { formatDate } from "@/lib/points";
 import { ROLE_LABEL } from "@/lib/roles";
 import { createStaffAction, resetStaffPasswordAction } from "@/app/actions/staff";
+import { ClearStaffPassword } from "@/components/ClearStaffPassword";
 import type { Role } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,7 @@ const ROLE_OPTIONS: Role[] = ["CURATOR", "ADMIN"];
 export default async function AdminStaffPage({
   searchParams,
 }: {
-  searchParams: { ok?: string; error?: string; pwd?: string; who?: string };
+  searchParams: { ok?: string; error?: string };
 }) {
   const admin = await requireAdmin();
   const [staff, pendingCount] = await Promise.all([
@@ -26,7 +28,17 @@ export default async function AdminStaffPage({
     prisma.user.count({ where: { status: "PENDING" } }),
   ]);
 
-  const oneTime = Boolean(searchParams.pwd);
+  // разовый пароль живёт в короткоживущей cookie (не в адресной строке)
+  const rawPassword = cookies().get("kp_staff_pwd")?.value;
+  let oneTime: { password: string; who: string } | null = null;
+  if (rawPassword) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(rawPassword)) as { password?: string; who?: string };
+      if (parsed.password) oneTime = { password: parsed.password, who: parsed.who || "сотрудника" };
+    } catch {
+      oneTime = null;
+    }
+  }
 
   return (
     <AppShell user={admin} active="/admin/staff" pendingAdmin={pendingCount}>
@@ -35,12 +47,13 @@ export default async function AdminStaffPage({
         subtitle="Сотрудники не регистрируются сами: аккаунт создаёт администратор. Пароль — разовый, шестизначный, при первом входе его нужно сменить."
       />
 
+      {oneTime && <ClearStaffPassword />}
       {oneTime && (
         <div className="mb-4 rounded-xl border border-accent-300 bg-accent-50 p-4">
-          <div className="text-sm font-semibold text-brand-900">Разовый пароль для {searchParams.who}</div>
+          <div className="text-sm font-semibold text-brand-900">Разовый пароль для {oneTime.who}</div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <span className="rounded-lg bg-white px-4 py-2 font-mono text-2xl font-bold tracking-[0.3em] text-brand-900">
-              {searchParams.pwd}
+              {oneTime.password}
             </span>
             <span className="text-xs text-brand-600">
               Передайте сотруднику лично. Пароль показывается один раз, при первом входе система попросит его сменить.

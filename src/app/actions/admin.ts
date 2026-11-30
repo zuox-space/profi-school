@@ -125,6 +125,8 @@ export async function rejectUserAction(formData: FormData) {
   const note = String(formData.get("note") || "").trim() || "Заявка отклонена администратором";
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) flashRedirect(`/admin/requests`, "error", "not-found");
+  // отклонять можно только заявку, а не действующий аккаунт (иначе можно «выключить» админа)
+  if (target.status !== "PENDING") flashRedirect(`/admin/requests`, "error", "not-pending");
 
   await prisma.$transaction([
     prisma.user.update({ where: { id }, data: { status: "REJECTED", rejectionNote: note } }),
@@ -251,10 +253,30 @@ export async function blockUserAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const action = String(formData.get("action") || "");
+  const mode = action === "block" ? "block" : action === "unblock" ? "unblock" : null;
+  if (!mode) flashRedirect(`/admin/users/${id}`, "error", "user-status-bad");
   if (id === admin.id) flashRedirect(`/admin/users/${id}`, "error", "user-self-block");
+
+  const target = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, status: true } });
+  if (!target) flashRedirect(`/admin/users`, "error", "not-found");
+
+  if (mode === "block" && target.role === "ADMIN") {
+    const activeAdmins = await prisma.user.count({ where: { role: "ADMIN", status: "ACTIVE" } });
+    if (activeAdmins <= 1) flashRedirect(`/admin/users/${id}`, "error", "last-admin");
+  }
+
   await prisma.user.update({
     where: { id },
-    data: { status: action === "block" ? "BLOCKED" : "ACTIVE" },
+    data: { status: mode === "block" ? "BLOCKED" : "ACTIVE" },
+  });
+  await prisma.auditLog.create({
+    data: {
+      actorId: admin.id,
+      action: mode === "block" ? "USER_BLOCKED" : "USER_UNBLOCKED",
+      entity: "User",
+      entityId: id,
+      meta: { email: target.role },
+    },
   });
   revalidatePath("/admin");
   revalidatePath("/admin/users");
@@ -356,7 +378,7 @@ export async function saveLevelAction(formData: FormData) {
 }
 
 export async function createAwardAction(formData: FormData) {
-  const admin = await guardAdmin();
+  const admin = await guardStaff();
   const title = String(formData.get("title") || "").trim();
   const price = Number(formData.get("price"));
   const stock = Number(formData.get("stock"));
@@ -381,7 +403,7 @@ export async function createAwardAction(formData: FormData) {
 
 /** Выдача награды по коду: куратор вводит код, видит товар и ученика, подтверждает выдачу. */
 export async function issueRedemptionAction(formData: FormData) {
-  const admin = await guardAdmin();
+  const admin = await guardStaff();
   const code = String(formData.get("code") || "").trim().toUpperCase();
   if (!code) flashRedirect(`/admin/redemptions`, "error", "code-required");
 
@@ -416,7 +438,7 @@ export async function issueRedemptionAction(formData: FormData) {
 
 /** Поиск кода без выдачи (предпросмотр). */
 export async function lookupRedemptionAction(formData: FormData) {
-  await guardAdmin();
+  await guardStaff();
   const code = String(formData.get("code") || "").trim().toUpperCase();
   if (!code) flashRedirect(`/admin/redemptions`, "error", "code-required");
   redirect(`/admin/redemptions?code=${encodeURIComponent(code)}`);
@@ -424,7 +446,7 @@ export async function lookupRedemptionAction(formData: FormData) {
 
 /** Редактирование награды: фото, название, описание, цена (старая цена сохраняется). */
 export async function updateAwardAction(formData: FormData) {
-  await guardAdmin();
+  const admin = await guardStaff();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) flashRedirect(`/admin/awards`, "error", "not-found");
@@ -456,7 +478,7 @@ export async function updateAwardAction(formData: FormData) {
     },
   });
 
-  await prisma.auditLog.create({ data: { action: "AWARD_UPDATED", entity: "Award", entityId: id, meta: { price } } });
+  await prisma.auditLog.create({ data: { actorId: admin.id, action: "AWARD_UPDATED", entity: "Award", entityId: id, meta: { price } } });
   revalidatePath("/admin/awards");
   revalidatePath("/marketplace");
   flashRedirect(`/marketplace`, "ok", "award");
@@ -464,13 +486,13 @@ export async function updateAwardAction(formData: FormData) {
 
 /** Снять награду с продажи: архив, остаток 0. Купленные награды у учеников остаются. */
 export async function archiveAwardAction(formData: FormData) {
-  await guardAdmin();
+  const admin = await guardStaff();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) flashRedirect(`/marketplace`, "error", "not-found");
 
   await prisma.award.update({ where: { id }, data: { archivedAt: new Date(), isActive: false, stock: 0 } });
-  await prisma.auditLog.create({ data: { action: "AWARD_ARCHIVED", entity: "Award", entityId: id } });
+  await prisma.auditLog.create({ data: { actorId: admin.id, action: "AWARD_ARCHIVED", entity: "Award", entityId: id } });
 
   revalidatePath("/marketplace");
   flashRedirect(`/marketplace`, "ok", "archived");
@@ -478,17 +500,17 @@ export async function archiveAwardAction(formData: FormData) {
 
 /** Вернуть награду на витрину. */
 export async function restoreAwardAction(formData: FormData) {
-  await guardAdmin();
+  const admin = await guardStaff();
   const id = String(formData.get("awardId") || "");
   await prisma.award.update({ where: { id }, data: { archivedAt: null, isActive: true } });
-  await prisma.auditLog.create({ data: { action: "AWARD_RESTORED", entity: "Award", entityId: id } });
+  await prisma.auditLog.create({ data: { actorId: admin.id, action: "AWARD_RESTORED", entity: "Award", entityId: id } });
 
   revalidatePath("/marketplace");
   flashRedirect(`/marketplace`, "ok", "restored");
 }
 
 export async function toggleAwardAction(formData: FormData) {
-  await guardAdmin();
+  const admin = await guardStaff();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
   if (!award) flashRedirect(`/admin/awards`, "error", "not-found");
@@ -546,7 +568,7 @@ export async function deleteLevelCharacterAction(formData: FormData) {
 
 /** Выдача награды из списка «ждут выдачи» — по id, а не по коду. */
 export async function issueRedemptionByIdAction(formData: FormData) {
-  const admin = await guardAdmin();
+  const admin = await guardStaff();
   const id = String(formData.get("redemptionId") || "");
   if (!id) flashRedirect(`/admin/redemptions`, "error", "not-found");
 

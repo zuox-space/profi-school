@@ -92,13 +92,15 @@ export default async function AdminRedemptionsPage({
           />
         </div>
         <button className="btn btn-primary px-4 py-2">Найти</button>
-        {redemption && redemption.status === "ISSUED" && (
-          <form action={issueRedemptionAction}>
-            <input type="hidden" name="code" value={redemption.code} />
-            <button className="btn btn-accent px-4 py-2">Подтвердить выдачу</button>
-          </form>
-        )}
       </form>
+
+      {/* отдельная форма: вложенные <form> недопустимы и ломали выдачу */}
+      {redemption && redemption.status === "ISSUED" && (
+        <form action={issueRedemptionAction} className="mb-3">
+          <input type="hidden" name="code" value={redemption.code} />
+          <button className="btn btn-accent px-4 py-2">Подтвердить выдачу</button>
+        </form>
+      )}
 
       {redemption && (
         <div className="card mb-3 p-4">

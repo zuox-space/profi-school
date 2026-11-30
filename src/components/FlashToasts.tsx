@@ -11,7 +11,12 @@ function readFlash(): { kind: "ok" | "error"; code: string } | null {
   const entry = document.cookie.split("; ").find((part) => part.startsWith(`${COOKIE}=`));
   if (!entry) return null;
   document.cookie = `${COOKIE}=; Max-Age=0; path=/`;
-  const raw = decodeURIComponent(entry.slice(COOKIE.length + 1));
+  let raw: string;
+  try {
+    raw = decodeURIComponent(entry.slice(COOKIE.length + 1));
+  } catch {
+    return null; // битое значение cookie — молча игнорируем
+  }
   const [kind, ...rest] = raw.split(":");
   const code = rest.join(":");
   if (!code) return null;
@@ -45,7 +50,12 @@ export function FlashToasts() {
     };
 
     show();
-    const timer = window.setInterval(show, 500);
+    // Лёгкий опрос нужен потому, что server action редиректит на ТУ ЖЕ страницу:
+    // pathname не меняется, а тост показать надо. Чтение cookie — микросекунды,
+    // и только когда вкладка активна.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") show();
+    }, 800);
     const onFocus = () => show();
     window.addEventListener("focus", onFocus);
 

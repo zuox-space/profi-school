@@ -35,12 +35,12 @@ export function ChatScroll({ children, className }: { children: ReactNode; class
 
     // добиваем после гидратации, подгрузки шрифтов и картинок
     const raf = requestAnimationFrame(pin);
-    const timers = [120, 400, 900].map((delay) => window.setTimeout(pin, delay));
+    const timers = [150, 600].map((delay) => window.setTimeout(pin, delay));
 
     const observer = new MutationObserver(() => {
       if (pinned) pin();
     });
-    observer.observe(node, { childList: true, subtree: true, characterData: true });
+    observer.observe(node, { childList: true, subtree: true });
 
     node.addEventListener("scroll", onScroll, { passive: true });
     node.addEventListener("wheel", onUserIntent, { passive: true });

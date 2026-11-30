@@ -41,10 +41,35 @@ export default async function TaskPage({
     where: { id: params.id },
     include: {
       category: true,
-      createdBy: true,
+      createdBy: { select: { id: true, fullName: true, role: true } },
+      // только то, что реально нужно странице: раньше сюда попадали ВСЕ отклики
+      // с полными User (включая passwordHash) и все сообщения — на каждый просмотр
       applications: {
-        include: { student: true, messages: { include: { author: true }, orderBy: { createdAt: "asc" } } },
+        take: 100,
         orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          taskId: true,
+          studentId: true,
+          status: true,
+          note: true,
+          proofUrl: true,
+          createdAt: true,
+          completedAt: true,
+          message: true,
+          student: { select: { id: true, fullName: true, className: true, nickname: true, level: true, totalEarned: true } },
+          messages: {
+            take: 50,
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              text: true,
+              createdAt: true,
+              authorId: true,
+              author: { select: { id: true, fullName: true, role: true } },
+            },
+          },
+        },
       },
     },
   });

@@ -3,25 +3,31 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { publishNotifications, publishSupportMessage } from "@/lib/realtime/publish";
+import { notify } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { isStaff } from "@/lib/roles";
 import { rateLimit } from "@/lib/rate-limit";
 
-/** Уведомление сотрудникам/ученику. */
-export async function notify(userId: string, type: string, title: string, body: string, link?: string) {
-  await prisma.notification.create({ data: { userId, type, title, body, link } });
-  await publishNotifications(userId);
-}
-
 export async function markNotificationsReadAction(formData: FormData) {
   const user = await requireUser();
   const id = String(formData.get("id") || "");
-  await prisma.notification.updateMany({
+  const updated = await prisma.notification.updateMany({
     where: id ? { id, userId: user.id } : { userId: user.id, readAt: null },
     data: { readAt: new Date() },
   });
-  revalidatePath("/notifications");
+  // без revalidatePath: бейдж обновляется по SSE, а страница не должна мигать
+  if (updated.count > 0) await publishNotifications(user.id);
+}
+
+/** Все уведомления прочитаны (тихо вызывается при открытии списка). */
+export async function markAllNotificationsReadAction(): Promise<void> {
+  const user = await requireUser();
+  const cleared = await prisma.notification.updateMany({
+    where: { userId: user.id, readAt: null },
+    data: { readAt: new Date() },
+  });
+  if (cleared.count > 0) await publishNotifications(user.id);
 }
 
 /** Открыть обращение в поддержку (создаётся при первом сообщении). */
@@ -35,7 +41,7 @@ export type ChatState = { error?: string; ok?: boolean };
 
 export async function sendSupportMessageAction(_prev: ChatState, formData: FormData): Promise<ChatState> {
   const user = await requireUser();
-  if (!rateLimit(`chat:${user.id}`, 30, 60_000).ok) {
+  if (!rateLimit(`chat-support:${user.id}`, 30, 60_000).ok) {
     return { error: "Слишком много сообщений — подождите минуту." };
   }
   const text = String(formData.get("text") || "").trim().slice(0, 1000);
@@ -50,14 +56,18 @@ export async function sendSupportMessageAction(_prev: ChatState, formData: FormD
   if (!thread) return { error: "Диалог не найден — обновите страницу." };
 
   await prisma.supportMessage.create({
-    data: { threadId: thread.id, authorId: user.id, text, fromStaff: staff, readAt: staff ? null : new Date() },
+    // сообщение всегда непрочитанное: прочитанным его делает получатель
+    data: { threadId: thread.id, authorId: user.id, text, fromStaff: staff, readAt: null },
   });
   await prisma.supportThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
 
   if (staff) {
-    await notify(thread.userId, "SUPPORT", "Ответ поддержки", text.slice(0, 140), "/support");
+    await notify(thread.userId, "SUPPORT", "Ответ поддержки", text.slice(0, 140), `/support?thread=${thread.id}`);
   } else {
-    const staffUsers = await prisma.user.findMany({ where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" }, select: { id: true } });
+    const staffUsers = await prisma.user.findMany({
+      where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" },
+      select: { id: true },
+    });
     if (staffUsers.length > 0) {
       await prisma.notification.createMany({
         data: staffUsers.map((s) => ({
@@ -77,15 +87,34 @@ export async function sendSupportMessageAction(_prev: ChatState, formData: FormD
   return { ok: true };
 }
 
-export async function markSupportReadAction(formData: FormData) {
+/**
+ * Пометить входящие прочитанными. Вызывается клиентским AutoRead после открытия
+ * страницы (не в рендере — иначе срабатывало бы на префетче ссылки).
+ */
+export async function markSupportReadAction(threadId?: string): Promise<void> {
   const user = await requireUser();
-  const threadId = String(formData.get("threadId") || "");
-  if (!threadId) return;
-  await prisma.supportMessage.updateMany({
-    where: { threadId, fromStaff: !isStaff(user.role), readAt: null },
+  const staff = isStaff(user.role);
+
+  if (threadId) {
+    const thread = await prisma.supportThread.findUnique({ where: { id: threadId }, select: { userId: true } });
+    // чужой диалог открывать/помечать нельзя
+    if (!thread || (!staff && thread.userId !== user.id)) return;
+  }
+
+  const marked = await prisma.supportMessage.updateMany({
+    where: staff
+      ? { fromStaff: false, readAt: null, ...(threadId ? { threadId } : {}) }
+      : { fromStaff: true, readAt: null, thread: { userId: user.id } },
     data: { readAt: new Date() },
   });
-  await publishNotifications(user.id);
-  revalidatePath("/support");
-  revalidatePath("/support");
+
+  // «ответ поддержки» и само сообщение — одно событие для человека: гасим уведомление тоже
+  const cleared = await prisma.notification.updateMany({
+    where: staff
+      ? { userId: user.id, type: "SUPPORT", readAt: null, ...(threadId ? { link: { contains: threadId } } : {}) }
+      : { userId: user.id, type: "SUPPORT", readAt: null },
+    data: { readAt: new Date() },
+  });
+
+  if (marked.count > 0 || cleared.count > 0) await publishNotifications(user.id);
 }

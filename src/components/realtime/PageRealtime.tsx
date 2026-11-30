@@ -8,30 +8,47 @@ type EventName = Extract<RealtimeEvent, "application.updated" | "support.message
 
 /**
  * Обновляет серверную часть страницы, когда приходит событие (замена polling).
- * Склеивает частые события в один refresh и не срабатывает, пока пользователь печатает.
+ * Частые события склеиваются в один refresh. Если пользователь печатает —
+ * обновление откладывается до потери фокуса, а не теряется.
  */
 export function PageRealtime({ events = ["application.updated"] }: { events?: EventName[] }) {
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef(false);
   const key = events.join(",");
 
   useEffect(() => {
     const names = key.split(",") as EventName[];
 
-    const schedule = () => {
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && /input|textarea|select/i.test(active.tagName)) return;
+    const flush = () => {
       if (timer.current) return;
       timer.current = setTimeout(() => {
         timer.current = null;
+        pending.current = false;
         router.refresh();
       }, 250);
     };
 
+    const schedule = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && /input|textarea|select/i.test(active.tagName)) {
+        // не теряем событие: применим, как только пользователь закончит ввод
+        pending.current = true;
+        return;
+      }
+      flush();
+    };
+
+    const onBlur = () => {
+      if (pending.current) flush();
+    };
+
     const unsubscribers = names.map((name) => subscribe(name, schedule));
+    document.addEventListener("focusout", onBlur);
 
     return () => {
       unsubscribers.forEach((off) => off());
+      document.removeEventListener("focusout", onBlur);
       if (timer.current) {
         clearTimeout(timer.current);
         timer.current = null;

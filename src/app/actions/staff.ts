@@ -1,16 +1,18 @@
 "use server";
 
 import { randomInt } from "crypto";
+import { cookies } from "next/headers";
 import { flashRedirect } from "@/lib/flash-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
-import { hashPassword } from "@/lib/auth";
 import type { Role } from "@prisma/client";
 
 const STAFF_ROLES: Role[] = ["CURATOR", "ADMIN"];
+/** Одноразовый пароль показываем один раз через короткоживущую cookie, а не в URL. */
+const PWD_COOKIE = "kp_staff_pwd";
 
 async function guard() {
   const user = await getCurrentUser();
@@ -22,6 +24,15 @@ async function guard() {
 /** Шестизначный разовый пароль. */
 function generatePassword(): string {
   return String(randomInt(100000, 1000000));
+}
+
+function rememberPassword(password: string, who: string) {
+  cookies().set(PWD_COOKIE, JSON.stringify({ password, who }), {
+    path: "/",
+    maxAge: 120,
+    httpOnly: false,
+    sameSite: "lax",
+  });
 }
 
 /** Создание сотрудника администратором: аккаунт активен, пароль разовый. */
@@ -65,15 +76,21 @@ export async function createStaffAction(formData: FormData) {
 
   revalidatePath("/admin/staff");
   revalidatePath("/admin/users");
-  flashRedirect(`/admin/staff`, "ok", "created");
+  rememberPassword(password, fullName);
+  flashRedirect(`/admin/staff`, "ok", "staff-created");
 }
 
 /** Сброс пароля: выдаётся новый разовый, старый перестаёт работать. */
 export async function resetStaffPasswordAction(formData: FormData) {
   const admin = await guard();
   const id = String(formData.get("userId") || "");
+
+  // нельзя сбросить пароль самому себе — иначе админ теряет доступ навсегда
+  if (id === admin.id) flashRedirect(`/admin/staff`, "error", "staff-self");
+
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) flashRedirect(`/admin/staff`, "error", "not-found");
+  if (!STAFF_ROLES.includes(target.role)) flashRedirect(`/admin/staff`, "error", "staff-only");
 
   const password = generatePassword();
   await prisma.user.update({
@@ -86,5 +103,6 @@ export async function resetStaffPasswordAction(formData: FormData) {
   });
 
   revalidatePath("/admin/staff");
-  flashRedirect(`/admin/staff`, "ok", "reset");
+  rememberPassword(password, target.fullName);
+  flashRedirect(`/admin/staff`, "ok", "staff-reset");
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 export type TaskFilterState = {
@@ -49,6 +49,12 @@ export function TaskFilters({
     startTransition(() => {
       router.push(params.toString() ? `/tasks?${params.toString()}` : "/tasks", { scroll: false });
     });
+  };
+
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applyDebounced = (patch: Partial<TaskFilterState>) => {
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(() => apply(patch), 350);
   };
 
   const activeCount = FILTER_KEYS.filter((key) => state[key]).length;
@@ -184,7 +190,7 @@ export function TaskFilters({
               <input
                 type="date"
                 value={state.from}
-                onChange={(event) => apply({ from: event.target.value })}
+                onChange={(event) => applyDebounced({ from: event.target.value })}
                 aria-label="Дата проведения с"
                 className="input h-8 w-full px-2 text-[12px]"
               />
@@ -194,7 +200,7 @@ export function TaskFilters({
               <input
                 type="date"
                 value={state.to}
-                onChange={(event) => apply({ to: event.target.value })}
+                onChange={(event) => applyDebounced({ to: event.target.value })}
                 aria-label="Дата проведения по"
                 className="input h-8 w-full px-2 text-[12px]"
               />
@@ -206,7 +212,7 @@ export function TaskFilters({
                   <input
                     type="date"
                     value={state.cs}
-                    onChange={(event) => apply({ cs: event.target.value })}
+                    onChange={(event) => applyDebounced({ cs: event.target.value })}
                     aria-label="Задание создано с"
                     className="input h-8 w-full px-2 text-[12px]"
                   />
@@ -216,7 +222,7 @@ export function TaskFilters({
                   <input
                     type="date"
                     value={state.ce}
-                    onChange={(event) => apply({ ce: event.target.value })}
+                    onChange={(event) => applyDebounced({ ce: event.target.value })}
                     aria-label="Задание создано по"
                     className="input h-8 w-full px-2 text-[12px]"
                   />
