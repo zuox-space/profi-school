@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canVerify } from "@/lib/roles";
 import { levelFor, MAX_PENDING_DEEDS, WEEKLY_CATEGORY_LIMIT } from "@/lib/points";
+import { publishBalance } from "@/lib/realtime/publish";
 
 export type DeedState = { error?: string; ok?: boolean };
 
@@ -163,6 +164,7 @@ export async function reviewDeedAction(formData: FormData) {
     }),
   ]);
 
+  await publishBalance(deed.authorId);
   revalidatePath("/deeds/queue");
   revalidatePath("/deeds");
   revalidatePath("/dashboard");

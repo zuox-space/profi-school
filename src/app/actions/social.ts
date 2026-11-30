@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { publishSupportMessage } from "@/lib/realtime/publish";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { isStaff } from "@/lib/roles";
@@ -69,7 +70,7 @@ export async function sendSupportMessageAction(_prev: ChatState, formData: FormD
     }
   }
 
-  revalidatePath("/support");
+  publishSupportMessage({ threadId: thread.id, userId: thread.userId, fromStaff: staff });
   revalidatePath("/support");
   return { ok: true };
 }

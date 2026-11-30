@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAnyRole } from "@/lib/session";
+import { PageRealtime } from "@/components/realtime/PageRealtime";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
@@ -166,6 +167,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           })}
         </div>
       )}
+      <PageRealtime events={["application.updated"]} />
     </AppShell>
   );
 }

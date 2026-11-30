@@ -20,7 +20,7 @@
     "check:responsive": "node scripts/responsive.mjs",
     "shots": "node scripts/shots.mjs",
     "db:constraints": "prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma",
-    "test:unit": "node --import tsx --test tests/unit/rate-limit.test.ts tests/unit/levels.test.ts",
+    "test:unit": "node --import tsx --test tests/unit/rate-limit.test.ts tests/unit/levels.test.ts tests/unit/realtime-audience.test.ts",
     "test:integration": "node --import tsx --test tests/integration/money.test.ts",
     "test": "pnpm test:unit && pnpm test:integration",
     "typecheck": "tsc --noEmit",

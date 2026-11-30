@@ -14,6 +14,7 @@ import { getLevels, levelForWith } from "@/lib/levels";
 import { saveProofImage } from "@/lib/uploads";
 import { rateLimit } from "@/lib/rate-limit";
 import { AlreadyProcessedError, accrueForApplication, chargePenalty } from "@/lib/services/points";
+import { publishApplicationStatus, publishBalance, publishCounts } from "@/lib/realtime/publish";
 
 /** Внутренняя ошибка: заявку уже обработал параллельный запрос. */
 class AlreadyRewardedError extends Error {}
@@ -252,6 +253,7 @@ export async function setProofAction(formData: FormData) {
     data: { applicationId, authorId: user.id, text: `Прикрепил подтверждение: ${proofUrl}` },
   });
 
+  publishApplicationStatus({ applicationId, taskId, status: "APPROVED", studentId: user.id });
   revalidatePath(`/tasks/${taskId}`);
   flashRedirect(`/tasks/${taskId}`, "ok", "proof");
 }
@@ -265,6 +267,7 @@ export async function withdrawAction(formData: FormData) {
   if (!app || app.studentId !== user.id || app.status !== "PENDING") flashRedirect(`/tasks`, "error", "cannot-withdraw");
 
   await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "WITHDRAWN" } });
+  publishApplicationStatus({ applicationId, taskId: app.taskId, status: "WITHDRAWN", studentId: app.studentId });
   revalidatePath(`/tasks/${app.taskId}`);
   flashRedirect(`/tasks/${app.taskId}`, "ok", "withdrawn");
 }
@@ -345,6 +348,7 @@ export async function decideApplicationAction(formData: FormData) {
     await prisma.auditLog.create({
       data: { actorId: user.id, action: "TASK_APPLICATION_REJECTED", entity: "TaskApplication", entityId: applicationId },
     });
+    publishApplicationStatus({ applicationId, taskId: app.taskId, status: "REJECTED", studentId: app.studentId });
     revalidatePath(`/tasks/${app.taskId}`);
     revalidatePath(`/applications/${applicationId}`);
     flashRedirect(`/applications/${applicationId}`, "ok", "rejected");
@@ -385,6 +389,7 @@ export async function decideApplicationAction(formData: FormData) {
     },
   });
 
+  publishApplicationStatus({ applicationId, taskId: app.taskId, status: "APPROVED", studentId: app.studentId });
   revalidatePath(`/tasks/${app.taskId}`);
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
@@ -424,6 +429,8 @@ export async function submitForReviewAction(formData: FormData) {
     })),
   });
 
+  publishApplicationStatus({ applicationId, taskId: app.taskId, status: "SUBMITTED", studentId: user.id });
+  void publishCounts();
   revalidatePath(`/tasks/${app.taskId}`);
   flashRedirect(`/tasks/${app.taskId}`, "ok", "submitted");
 }
@@ -484,6 +491,9 @@ export async function completeApplicationAction(formData: FormData) {
     },
   });
 
+  publishApplicationStatus({ applicationId, taskId: app.taskId, status: "COMPLETED", studentId: app.studentId });
+  await publishBalance(app.studentId);
+  void publishCounts();
   revalidatePath(`/tasks/${app.taskId}`);
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
@@ -539,6 +549,9 @@ export async function markNoShowAction(formData: FormData) {
     data: { applicationId, authorId: user.id, text: `Отмечено, что задание не выполнено. Списано ${penalty} КП.` },
   });
 
+  publishApplicationStatus({ applicationId, taskId: app.taskId, status: "NO_SHOW", studentId: app.studentId });
+  await publishBalance(app.studentId);
+  void publishCounts();
   revalidatePath(`/tasks/${app.taskId}`);
   revalidatePath("/dashboard");
   flashRedirect(`/applications/${applicationId}`, "ok", "no-show");

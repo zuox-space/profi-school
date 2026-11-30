@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { isStaff } from "@/lib/roles";
+import { PageRealtime } from "@/components/realtime/PageRealtime";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui";
 import { formatDate, formatPoints } from "@/lib/points";
@@ -76,6 +77,7 @@ export default async function MyApplicationsPage() {
           ))}
         </div>
       )}
+      <PageRealtime events={["application.updated"]} />
     </AppShell>
   );
 }

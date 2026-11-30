@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { PageRealtime } from "@/components/realtime/PageRealtime";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Alert } from "@/components/ui";
 import { Coin, Icon } from "@/components/Icon";
@@ -11,7 +12,6 @@ import { ExpandableText } from "@/components/ExpandableText";
 import { ProofUploader } from "@/components/ProofUploader";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { LiveRefresh } from "@/components/LiveRefresh";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { canManageTasks, ROLE_LABEL } from "@/lib/roles";
 import { APPLICATION_STATUS_HINT, APPLICATION_STATUS_LABEL, applicationTone, freeSlots, STAFF_APPLICATION_LABEL, TASK_STATUS_LABEL } from "@/lib/tasks";
@@ -371,7 +371,7 @@ export default async function TaskPage({
           )}
         </div>
       </div>
-      <LiveRefresh intervalMs={5000} />
+      <PageRealtime events={["application.updated"]} />
     </AppShell>
   );
 }

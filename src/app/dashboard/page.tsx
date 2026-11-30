@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { BalanceLive } from "@/components/realtime/BalanceLive";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Alert, EmptyState } from "@/components/ui";
 import { Coin, Icon } from "@/components/Icon";
@@ -93,7 +94,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                   <div className="min-w-0 pr-20 sm:pr-24">
                     <div className="text-xs font-semibold uppercase tracking-wider text-brand-200">Мой баланс</div>
                     <div className="mt-1.5 flex items-baseline gap-1.5 whitespace-nowrap">
-                      <span className="text-[26px] font-bold leading-none sm:text-3xl">{formatPoints(user.balance)}</span>
+                      <span className="text-[26px] font-bold leading-none sm:text-3xl"><BalanceLive initial={user.balance} /></span>
                       <span className="text-[11px] font-semibold text-brand-200">КП</span>
                     </div>
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { publishBalance, publishCounts } from "@/lib/realtime/publish";
 import { flashRedirect } from "@/lib/flash-server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -113,6 +114,7 @@ export async function approveUserAction(formData: FormData) {
     });
   }
 
+  await publishCounts();
   revalidatePath("/admin");
   flashRedirect(`/admin/requests`, "ok", "approved");
 }
@@ -130,6 +132,7 @@ export async function rejectUserAction(formData: FormData) {
       data: { actorId: admin.id, action: "USER_REJECTED", entity: "User", entityId: id, meta: { note } },
     }),
   ]);
+  await publishCounts();
   revalidatePath("/admin");
   flashRedirect(`/admin/requests`, "ok", "rejected");
 }
@@ -293,6 +296,7 @@ export async function adjustPointsAction(formData: FormData) {
     }),
   ]);
 
+  await publishBalance(id);
   revalidatePath("/admin");
   revalidatePath("/admin/users");
   revalidatePath("/profile");

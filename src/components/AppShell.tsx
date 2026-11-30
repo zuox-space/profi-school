@@ -7,7 +7,8 @@ import { logoutAction } from "@/app/actions/auth";
 import { ROLE_LABEL, canIssue, canVerify, isAdmin } from "@/lib/roles";
 import { formatPoints } from "@/lib/points";
 import { getLevels, levelForWith } from "@/lib/levels";
-import { BadgeWatcher } from "@/components/BadgeWatcher";
+import { BalanceLive } from "@/components/realtime/BalanceLive";
+import { NavBadgeLive } from "@/components/realtime/NavBadgeLive";
 
 type NavItem = { href: string; label: string; icon: IconName; show: boolean; count?: number };
 type AdminItem = { href: string; label: string; icon: IconName; count?: number };
@@ -57,9 +58,6 @@ export async function AppShell({
 
   return (
     <div className="min-h-screen bg-mist">
-      {(isAdmin(user.role) || canVerify(user.role)) && (
-        <BadgeWatcher pendingUsers={pendingUsers} pendingVerification={pendingVerification} />
-      )}
       <div className="mx-auto flex min-h-screen w-full max-w-[1560px]">
         {/* сайдбар */}
         <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-gradient-to-b from-brand-800 to-brand-900 px-3 py-5 md:flex">
@@ -135,9 +133,13 @@ export async function AppShell({
                       }`}
                     >
                       <span className="flex items-center gap-2"><Icon name={item.icon} className="h-3.5 w-3.5 opacity-70" />{item.label}</span>
-                      {typeof item.count === "number" && item.count > 0 && (
+                      {item.href === "/admin/requests" ? (
+                        <NavBadgeLive kind="pendingUsers" initial={pendingUsers} />
+                      ) : item.href === "/applications" ? (
+                        <NavBadgeLive kind="pendingVerification" initial={pendingVerification} />
+                      ) : typeof item.count === "number" && item.count > 0 ? (
                         <span className="rounded-full bg-accent-500 px-1.5 text-xs font-bold text-white">{item.count}</span>
-                      )}
+                      ) : null}
                     </Link>
                   ))}
                 </div>
@@ -175,7 +177,7 @@ export async function AppShell({
                 <>
                   <div className="flex items-center gap-1 rounded-lg bg-white px-1.5 py-0.5">
                     <Coin size={22} label={false} />
-                    <span className="whitespace-nowrap text-[13px] font-bold leading-none text-brand-800">{formatPoints(user.balance)}</span>
+                    <BalanceLive initial={user.balance} className="whitespace-nowrap text-[13px] font-bold leading-none text-brand-800" />
                     <span className="text-[9px] font-bold uppercase leading-none text-brand-500">КП</span>
                   </div>
                   <span className="text-xs text-brand-200">
@@ -212,7 +214,7 @@ export async function AppShell({
                     aria-label="Баланс и история начислений"
                   >
                     <Coin size={20} label={false} />
-                    <span className="whitespace-nowrap text-[12px] font-bold leading-none text-brand-800">{formatPoints(user.balance)}</span>
+                    <BalanceLive initial={user.balance} className="whitespace-nowrap text-[12px] font-bold leading-none text-brand-800" />
                     <span className="text-[9px] font-bold uppercase leading-none text-accent-700">КП</span>
                   </Link>
                 )}
