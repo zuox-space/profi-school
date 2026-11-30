@@ -8,12 +8,17 @@ import { useRouter } from "next/navigation";
  * перезапрашивает серверные данные (новые сообщения чата, статусы заданий).
  * Когда вкладка скрыта — не тратим запросы.
  */
-export function LiveRefresh({ intervalMs = 5000 }: { intervalMs?: number }) {
+export function LiveRefresh({ intervalMs = 20000 }: { intervalMs?: number }) {
   const router = useRouter();
 
   useEffect(() => {
     const tick = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      // не дёргаем страницу, когда вкладка скрыта или пользователь прокручивает/печатает
+      if (document.visibilityState !== "visible") return;
+      const active = document.activeElement;
+      const typing = active instanceof HTMLElement && /input|textarea|select/i.test(active.tagName);
+      if (typing) return;
+      router.refresh();
     };
     const id = window.setInterval(tick, intervalMs);
     return () => window.clearInterval(id);

@@ -30,7 +30,7 @@ export function AwardDetailsModal({ award, children }: { award: Award; children:
             <div className="relative shrink-0 bg-brand-50">
               {award.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={award.imageUrl} alt={award.title} className="h-56 w-full object-cover" />
+                <img src={award.imageUrl} alt={award.title} loading="lazy" decoding="async" className="h-56 w-full object-cover" />
               ) : (
                 <div className="flex h-56 w-full items-center justify-center text-6xl">{award.emoji}</div>
               )}

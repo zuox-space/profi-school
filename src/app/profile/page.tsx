@@ -50,7 +50,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ok
                 <span className="group relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-bold ring-1 ring-white/25">
                   {user.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+                    <img src={user.avatarUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     user.fullName.slice(0, 1)
                   )}

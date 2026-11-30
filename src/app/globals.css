@@ -181,3 +181,17 @@ body {
     line-height: 1.35 !important;
   }
 }
+
+/* Мобильные тапы: убираем 300-мс задержку/двойной тап-зум и подсветку */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a,
+label,
+select,
+input,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}

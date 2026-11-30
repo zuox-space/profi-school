@@ -117,7 +117,7 @@ export default async function AdminLevelsPage({ searchParams }: { searchParams: 
                     {rows.map((c) => (
                       <div key={c.id} className="flex items-center gap-2 rounded-lg border border-brand-100 p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={c.imageUrl} alt="" className="h-12 w-12 shrink-0 object-contain" />
+                        <img src={c.imageUrl} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 object-contain" />
                         <div className="min-w-0 flex-1 text-[12px]">
                           <div className="font-medium text-brand-900">
                             классы {c.classFrom}–{c.classTo}

@@ -13,7 +13,7 @@ function AwardThumb({ imageUrl, emoji, title }: { imageUrl: string | null; emoji
     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-xl">
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt={title} className="h-full w-full object-cover" />
+        <img src={imageUrl} alt={title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         emoji
       )}

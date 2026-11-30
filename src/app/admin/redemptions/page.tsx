@@ -106,7 +106,7 @@ export default async function AdminRedemptionsPage({
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-3xl">
               {redemption.award.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={redemption.award.imageUrl} alt={redemption.award.title} className="h-full w-full object-cover" />
+                <img src={redemption.award.imageUrl} alt={redemption.award.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 redemption.award.emoji
               )}
@@ -189,7 +189,7 @@ export default async function AdminRedemptionsPage({
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-xl">
                   {r.award.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.award.imageUrl} alt={r.award.title} className="h-full w-full object-cover" />
+                    <img src={r.award.imageUrl} alt={r.award.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     r.award.emoji
                   )}
@@ -224,7 +224,7 @@ export default async function AdminRedemptionsPage({
               <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-base">
                 {r.award.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.award.imageUrl} alt={r.award.title} className="h-full w-full object-cover" />
+                  <img src={r.award.imageUrl} alt={r.award.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : (
                   r.award.emoji
                 )}

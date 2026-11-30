@@ -184,7 +184,7 @@ export async function AppShell({
         {/* контент */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* мобильная шапка */}
-          <header className="sticky top-0 z-20 border-b border-brand-100 bg-white/95 backdrop-blur md:hidden">
+          <header className="sticky top-0 z-20 border-b border-brand-100 bg-white md:hidden">
             <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
               <Link href="/dashboard" className="flex min-w-0 shrink items-center py-0.5">
                 <BrandMark />
@@ -239,7 +239,7 @@ export async function AppShell({
         </div>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Основная навигация">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Основная навигация">
         <div className="mx-auto flex max-w-[1180px] items-stretch">
           {(user.role === "STUDENT"
             ? [

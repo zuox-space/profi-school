@@ -16,7 +16,7 @@ export function SiteHeader({
   maxWidth?: string;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-brand-100 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-brand-100 bg-white">
       <div className={`mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6 ${maxWidth}`}>
         <Link href={href} className="flex min-w-0 items-center" aria-label="Школьные дела — на главную">
           <BrandMark />
