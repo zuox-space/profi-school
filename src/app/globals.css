@@ -170,3 +170,14 @@ body {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 16px), transparent 100%);
 }
+
+/* iOS Safari зумит страницу, когда в поле фокуса шрифт меньше 16px.
+   На телефонах принудительно ставим 16px всем полям ввода (ios-zoom-guard). */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    line-height: 1.35 !important;
+  }
+}
