@@ -155,13 +155,7 @@ export function RegisterForm({ action }: { action: (s: AuthState, f: FormData) =
       </div>
 
 
-      <p className="rounded-xl bg-brand-50 px-4 py-3 text-xs leading-relaxed text-brand-600">
-        После регистрации заявка попадёт куратору или администратору школы. Он проверит, что вы учитесь
-        в школе № 1298, и подтвердит аккаунт. До подтверждения вход закрыт — так в системе
-        не появляются посторонние аккаунты. Сотрудников добавляет администратор, отдельной регистрации для них нет.
-      </p>
-
-      <Submit label="Отправить заявку" pendingLabel="Отправляем…" />
+            <Submit label="Отправить заявку" pendingLabel="Отправляем…" />
       <p className="text-center text-sm text-brand-500">
         Уже есть аккаунт?{" "}
         <Link href="/login" className="font-semibold text-brand-700 hover:underline">
