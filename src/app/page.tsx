@@ -43,11 +43,17 @@ export default async function LandingPage() {
               Школьные задания в одном месте: откликаетесь, выполняете, куратор засчитывает —
               курпоинты обмениваются на реальные награды.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className="btn btn-accent px-5 py-2.5">
+            <div className="mt-8 flex gap-2 sm:gap-3">
+              <Link
+                href="/register"
+                className="btn btn-accent flex-1 px-3 py-2.5 text-center text-[12.5px] whitespace-nowrap sm:flex-none sm:px-5 sm:text-[13px]"
+              >
                 Начать участвовать
               </Link>
-              <Link href="/login" className="btn border border-white/25 bg-white/10 px-5 py-2.5 text-white hover:bg-white/20">
+              <Link
+                href="/login"
+                className="btn flex-1 border border-white/25 bg-white/10 px-3 py-2.5 text-center text-[12.5px] whitespace-nowrap text-white hover:bg-white/20 sm:flex-none sm:px-5 sm:text-[13px]"
+              >
                 У меня есть аккаунт
               </Link>
             </div>
@@ -55,7 +61,16 @@ export default async function LandingPage() {
           </div>
 
           <div className="relative flex items-center justify-center">
-            <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-ink shadow-xl">
+            {/* зверюшки свисают сверху над карточкой — как на десктопе, только на телефоне */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/mascots.png"
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute left-1/2 z-10 w-[220px] max-w-[78%] -translate-x-1/2 select-none sm:hidden"
+              style={{ bottom: "calc(100% - 34px)" }}
+            />
+            <div className="relative z-20 w-full rounded-2xl bg-white p-4 text-ink shadow-xl sm:max-w-xs">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wide text-brand-400">Мой баланс</div>
                 <div className="mt-1 flex items-center gap-2">
