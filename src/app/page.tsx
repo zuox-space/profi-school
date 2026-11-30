@@ -60,15 +60,15 @@ export default async function LandingPage() {
 
           </div>
 
-          <div className="relative mt-9 flex items-center justify-center sm:mt-0">
+          <div className="relative mt-24 flex items-center justify-center sm:mt-0">
             {/* зверюшки свисают сверху над карточкой — как на десктопе, только на телефоне */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/mascots.png"
               alt=""
               aria-hidden
-              className="pointer-events-none absolute left-1/2 z-10 w-[220px] max-w-[78%] -translate-x-1/2 select-none sm:hidden"
-              style={{ bottom: "calc(100% - 20px)" }}
+              className="pointer-events-none absolute left-1/2 z-30 w-[232px] max-w-[82%] -translate-x-1/2 select-none sm:hidden"
+              style={{ bottom: "calc(100% - 14px)" }}
             />
             <div className="relative z-20 w-full rounded-2xl bg-white p-4 text-ink shadow-xl sm:max-w-xs">
               <div>
