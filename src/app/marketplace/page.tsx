@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Alert, EmptyState } from "@/components/ui";
-import { Coin } from "@/components/Icon";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { redeemAction } from "@/app/actions/awards";
 import { AwardPhoto } from "@/components/AwardPhoto";

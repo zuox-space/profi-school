@@ -63,21 +63,28 @@ export function Icon({
 }
 
 export function Coin({ size = 34, label = true }: { size?: number; label?: boolean }) {
-  const h = Math.max(16, Math.round(size * 0.62));
+  // размер монеты: чуть меньше запрошенного, чтобы визуально совпадать со старым значком
+  const d = Math.max(12, Math.round(size * 0.82));
   const font = Math.max(10, Math.round(size * 0.28));
-  const icon = font + 4;
+
+  const image = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/coin.webp"
+      alt=""
+      width={d}
+      height={d}
+      draggable={false}
+      decoding="async"
+      className="shrink-0 select-none"
+      style={{ width: d, height: d }}
+    />
+  );
 
   if (!label) {
     return (
-      <span
-        className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700 ring-1 ring-accent-200"
-        style={{ height: h, width: h }}
-        role="img" aria-label="курпоинт"
-      >
-        <svg width={icon} height={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden>
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M9.5 9.5h2.8M12.3 9.5v5.5M10 12.2h3.4" />
-        </svg>
+      <span className="inline-flex shrink-0 items-center justify-center" role="img" aria-label="курпоинт">
+        {image}
       </span>
     );
   }
@@ -85,13 +92,11 @@ export function Coin({ size = 34, label = true }: { size?: number; label?: boole
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full bg-accent-50 font-bold text-accent-700 ring-1 ring-accent-200"
-      style={{ height: h, paddingLeft: Math.round(h * 0.28), paddingRight: Math.round(h * 0.32), fontSize: font }}
+      style={{ height: d + 8, paddingLeft: 6, paddingRight: 10, fontSize: font }}
     >
-      <svg width={icon} height={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M9.5 9.5h2.8M12.3 9.5v5.5M10 12.2h3.4" />
-      </svg>
+      {image}
       КП
     </span>
   );
 }
+

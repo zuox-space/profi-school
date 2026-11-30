@@ -93,7 +93,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="min-w-0 pr-20 sm:pr-24">
                     <div className="text-xs font-semibold uppercase tracking-wider text-brand-200">Мой баланс</div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
+                      <Coin size={26} label={false} />
                       <span className="text-[26px] font-bold leading-none sm:text-3xl"><BalanceLive initial={user.balance} /></span>
                       <span className="text-[11px] font-semibold text-brand-200">КП</span>
                     </div>

@@ -4,7 +4,6 @@ import { InfoModal } from "@/components/InfoModal";
 import { isStaff as isStaffRole } from "@/lib/roles";
 import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { Coin } from "@/components/Icon";
 import { formatPoints, levelFor } from "@/lib/points";
 import { formatClassName } from "@/lib/classes";
 
