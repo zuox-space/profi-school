@@ -114,17 +114,17 @@ export async function POST(request: Request) {
     result.awards += 1;
   }
 
-  // персонажи уровней (первые четыре уровня)
-  const anyCharacters = await prisma.levelCharacter.count();
-  if (anyCharacters === 0) {
-    for (const [index, levelId] of levelIds.slice(0, 4).entries()) {
-      const slot = index < 1 ? 1 : index;
-      for (const kind of CHARACTER_SLOTS) {
-        await prisma.levelCharacter.create({
-          data: { levelId, classFrom: kind.from, classTo: kind.to, imageUrl: `/characters/${kind.kind}-${slot}.png` },
-        });
-        result.characters += 1;
-      }
+  // персонажи уровней: для каждого из первых четырёх уровней — если своих настроек ещё нет
+  for (const [index, levelId] of levelIds.slice(0, 4).entries()) {
+    const existing = await prisma.levelCharacter.count({ where: { levelId } });
+    if (existing > 0) continue;
+
+    const slot = index < 1 ? 1 : index;
+    for (const kind of CHARACTER_SLOTS) {
+      await prisma.levelCharacter.create({
+        data: { levelId, classFrom: kind.from, classTo: kind.to, imageUrl: `/characters/${kind.kind}-${slot}.png` },
+      });
+      result.characters += 1;
     }
   }
 
