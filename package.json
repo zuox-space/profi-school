@@ -29,7 +29,9 @@
     "test:ui": "node --test --test-concurrency=1 tests/e2e/flows.test.mjs tests/e2e/a11y.test.mjs",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:ui",
     "dev:https": "next dev -p 3000 -H 0.0.0.0 --experimental-https --experimental-https-key certificates/lan-key.pem --experimental-https-cert certificates/lan-cert.pem",
-    "cert:lan": "node scripts/gen-cert.mjs"
+    "cert:lan": "node scripts/gen-cert.mjs",
+    "seed:demo": "node --import tsx scripts/seed-demo-tasks.mjs",
+    "seed:demo:sql": "node --import tsx scripts/demo-tasks-sql.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.1.0",
