@@ -48,9 +48,6 @@ export function AuthLayout({
         </div>
         
 
-        <div className="relative text-xs text-brand-300">
-          © 2026 ГБОУ Школа № 1298 · «Школьные дела»
-        </div>
       </div>
 
       <div className="relative flex items-start justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#eef4f7_0%,#ffffff_60%)] px-4 pb-10 pt-2 sm:py-14 lg:px-5">
@@ -90,8 +87,8 @@ export function AuthLayout({
             <div className="mt-5">{children}</div>
           </div>
 
-          <p className="mt-4 text-center text-[12px] text-brand-400">
-            Школа № 1298 · «Школьные дела» · курпоинты за добрые дела
+          <p className="mt-4 px-1 text-center text-[11px] leading-snug text-brand-400 sm:text-[12px]">
+            © 2026 ГБОУ Школа № 1298 · «Школьные дела» · курпоинты за добрые дела
           </p>
         </div>
       </div>
