@@ -68,7 +68,7 @@ export default async function LandingPage() {
               alt=""
               aria-hidden
               className="pointer-events-none absolute left-1/2 z-30 w-[232px] max-w-[82%] -translate-x-1/2 select-none sm:hidden"
-              style={{ bottom: "calc(100% - 14px)" }}
+              style={{ bottom: "calc(100% - 11px)" }}
             />
             <div className="relative z-20 w-full rounded-2xl bg-white p-4 text-ink shadow-xl sm:max-w-xs">
               <div>
