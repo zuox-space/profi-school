@@ -25,11 +25,12 @@ server action → publish*() → EventEmitter (шина) → GET /api/events (SS
 
 | `event:` | payload | кому |
 |---|---|---|
-| `hello` | `{balance, totalEarned, level, pendingUsers, pendingVerification}` | подключившемуся, сразу и после каждого переподключения |
+| `hello` | `{balance, totalEarned, level, pendingUsers, pendingVerification, notifications, support}` | подключившемуся, сразу и после каждого переподключения |
 | `balance.updated` | `{balance, totalEarned, level}` | владельцу баланса |
 | `application.updated` | `{applicationId, taskId, status, studentId}` | ученику и сотрудникам |
 | `nav.counts` | `{pendingUsers, pendingVerification}` | админам и сотрудникам |
-| `support.message` | `{threadId, userId, fromStaff}` | участнику треда и сотрудникам |
+| `support.message` | `{threadId, userId, fromStaff}` | получателю (автор своё сообщение не получает) |
+| `notifications.updated` | `{notifications, support}` | владельцу непрочитанных |
 | `: ping` | комментарий | каждые 25 с, чтобы прокси не рвали поток |
 
 Соединение: `text/event-stream`, `no-cache, no-transform`, `keep-alive`,
@@ -70,3 +71,12 @@ server action → publish*() → EventEmitter (шина) → GET /api/events (SS
 7. Счётчики: пока админ на **Кабинете**, кто-то регистрируется — цифра у «Заявки» появляется сама.
 8. Соединение: DevTools → Network → фильтр `events` → тип `eventsource`. Закройте вкладку —
    в логе контейнера появится `[sse] close`, значение `active` уменьшится.
+
+## Прочитанность (не путать с «точка висит всегда»)
+
+- Сообщение и уведомление всегда создаются непрочитанными; прочитанным их делает **получатель**.
+- Отметка ставится клиентскими `AutoReadSupport` / `AutoReadNotifications` **после монтирования**
+  страницы: в рендере этого делать нельзя, иначе Next отмечает прочитанным ещё на префетче ссылки.
+- Открытие `/support` гасит сообщения диалога и связанные уведомления «Ответ поддержки»,
+  открытие `/notifications` — все уведомления. Счётчик меню обновляется по SSE, без перезагрузки.
+- Единая формула непрочитанного — `src/lib/notifications/unread.ts`.
