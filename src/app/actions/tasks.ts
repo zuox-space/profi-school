@@ -1,6 +1,7 @@
 "use server";
 
 import path from "node:path";
+import { flashRedirect } from "@/lib/flash-server";
 import { mkdir as _mkdir, writeFile as _writeFile } from "node:fs/promises";
 
 const fs = { mkdir: _mkdir, writeFile: _writeFile };
@@ -27,14 +28,14 @@ import type { ChatState } from "@/components/ChatForm";
 async function manager() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!canManageTasks(user.role)) redirect("/tasks?error=forbidden");
+  if (!canManageTasks(user.role)) flashRedirect(`/tasks`, "error", "forbidden");
   return user;
 }
 
 async function student() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "STUDENT") redirect("/tasks?error=students-only");
+  if (user.role !== "STUDENT") flashRedirect(`/tasks`, "error", "students-only");
   return user;
 }
 
@@ -77,15 +78,15 @@ export async function createTaskAction(formData: FormData) {
     minLevel: (String(formData.get("minLevel") || "0") as "0" | "100" | "300" | "600") || "0",
   });
   if (!parsed.success) {
-    redirect(`/tasks/new?error=${encodeURIComponent(parsed.error.issues[0]?.message || "Проверьте поля")}`);
+    flashRedirect(`/tasks/new`, "error", parsed.error.issues[0]?.message || "Проверьте поля");
   }
   const d = parsed.data;
 
   const category = await prisma.category.findUnique({ where: { id: d.categoryId } });
-  if (!category) redirect("/tasks/new?error=Категория не найдена");
+  if (!category) flashRedirect(`/tasks/new`, "error", "Категория не найдена");
 
   const eventDate = new Date(d.eventDate);
-  if (Number.isNaN(eventDate.getTime())) redirect("/tasks/new?error=Некорректная дата");
+  if (Number.isNaN(eventDate.getTime())) flashRedirect(`/tasks/new`, "error", "Некорректная дата");
   const deadline = d.deadline ? new Date(d.deadline) : null;
 
   const task = await prisma.task.create({
@@ -119,7 +120,7 @@ export async function createTaskAction(formData: FormData) {
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
-  redirect(`/tasks/${task.id}?ok=created`);
+  flashRedirect(`/tasks/${task.id}`, "ok", "created");
 }
 
 /** Редактирование задания: название, описание, ссылки, условия — без потери истории. */
@@ -136,9 +137,9 @@ export async function updateTaskAction(formData: FormData) {
   const minLevel = Number(String(formData.get("minLevel") || "0")) || 0;
   const points = Math.round(Number(String(formData.get("points") || "")) || 0);
 
-  if (title.length < 5) redirect(`/tasks/${taskId}/edit?error=title`);
-  if (description.length < 10) redirect(`/tasks/${taskId}/edit?error=description`);
-  if (!Number.isFinite(points) || points < 1 || points > 10000) redirect(`/tasks/${taskId}/edit?error=points`);
+  if (title.length < 5) flashRedirect(`/tasks/${taskId}/edit`, "error", "title");
+  if (description.length < 10) flashRedirect(`/tasks/${taskId}/edit`, "error", "description");
+  if (!Number.isFinite(points) || points < 1 || points > 10000) flashRedirect(`/tasks/${taskId}/edit`, "error", "points");
 
   const links = linksRaw.split("\n").map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s));
 
@@ -160,7 +161,7 @@ export async function updateTaskAction(formData: FormData) {
 
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath("/tasks");
-  redirect(`/tasks/${taskId}?ok=updated`);
+  flashRedirect(`/tasks/${taskId}`, "ok", "updated");
 }
 
 export async function respondAction(formData: FormData) {
@@ -172,26 +173,26 @@ export async function respondAction(formData: FormData) {
     where: { id: taskId },
     include: { applications: true },
   });
-  if (!task) redirect("/tasks?error=not-found");
-  if (task.status !== "OPEN") redirect(`/tasks/${taskId}?error=closed`);
+  if (!task) flashRedirect(`/tasks`, "error", "not-found");
+  if (task.status !== "OPEN") flashRedirect(`/tasks/${taskId}`, "error", "closed");
 
   // задание может быть только для конкретных классов и с минимального уровня
   const parallel = user.className ? parseInt(user.className, 10) : NaN;
   const inAudience = task.audienceParallels.length === 0 || task.audienceParallels.includes(parallel);
-  if (!inAudience) redirect(`/tasks/${taskId}?error=audience`);
-  if (task.minTotalEarned > 0 && user.totalEarned < task.minTotalEarned) redirect(`/tasks/${taskId}?error=level`);
+  if (!inAudience) flashRedirect(`/tasks/${taskId}`, "error", "audience");
+  if (task.minTotalEarned > 0 && user.totalEarned < task.minTotalEarned) flashRedirect(`/tasks/${taskId}`, "error", "level");
 
   const taken = task.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
   const pending = task.applications.filter((a) => a.status === "PENDING").length;
-  if (taken + pending >= task.slots) redirect(`/tasks/${taskId}?error=full`);
+  if (taken + pending >= task.slots) flashRedirect(`/tasks/${taskId}`, "error", "full");
 
   const existing = task.applications.find((a) => a.studentId === user.id);
   if (existing && existing.status === "WITHDRAWN") {
     // отзыв окончательный: вернуться к заданию нельзя
-    redirect(`/tasks/${taskId}?error=withdrawn-locked`);
+    flashRedirect(`/tasks/${taskId}`, "error", "withdrawn-locked");
   }
   if (existing && existing.status !== "REJECTED") {
-    redirect(`/tasks/${taskId}?error=already`);
+    flashRedirect(`/tasks/${taskId}`, "error", "already");
   }
 
   // Задания без согласования ученик берёт сразу: отклик становится APPROVED.
@@ -223,7 +224,7 @@ export async function respondAction(formData: FormData) {
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
-  redirect(`/tasks/${taskId}?ok=${autoApprove ? "taken" : "sent"}`);
+  flashRedirect(`/tasks/${taskId}`, "ok", autoApprove ? "taken" : "sent");
 }
 
 /** Ссылка на фото/подтверждение выполнения задания. */
@@ -236,11 +237,11 @@ export async function setProofAction(formData: FormData) {
   const taskId = String(formData.get("taskId") || "");
 
   const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
-  if (!app || app.studentId !== user.id) redirect(`/tasks/${taskId}?error=not-found`);
-  if (app.status !== "APPROVED") redirect(`/tasks/${taskId}?error=proof-not-allowed`);
+  if (!app || app.studentId !== user.id) flashRedirect(`/tasks/${taskId}`, "error", "not-found");
+  if (app.status !== "APPROVED") flashRedirect(`/tasks/${taskId}`, "error", "proof-not-allowed");
 
-  if (!proofUrl) redirect(`/tasks/${taskId}?error=proof-required`);
-  if (!/^https?:\/\/.+/i.test(proofUrl)) redirect(`/tasks/${taskId}?error=proof-bad-url`);
+  if (!proofUrl) flashRedirect(`/tasks/${taskId}`, "error", "proof-required");
+  if (!/^https?:\/\/.+/i.test(proofUrl)) flashRedirect(`/tasks/${taskId}`, "error", "proof-bad-url");
 
   await prisma.taskApplication.update({
     where: { id: applicationId },
@@ -252,7 +253,7 @@ export async function setProofAction(formData: FormData) {
   });
 
   revalidatePath(`/tasks/${taskId}`);
-  redirect(`/tasks/${taskId}?ok=proof`);
+  flashRedirect(`/tasks/${taskId}`, "ok", "proof");
 }
 
 export async function withdrawAction(formData: FormData) {
@@ -261,11 +262,11 @@ export async function withdrawAction(formData: FormData) {
   const applicationId = String(formData.get("applicationId") || "");
 
   const app = await prisma.taskApplication.findUnique({ where: { id: applicationId } });
-  if (!app || app.studentId !== user.id || app.status !== "PENDING") redirect("/tasks?error=cannot-withdraw");
+  if (!app || app.studentId !== user.id || app.status !== "PENDING") flashRedirect(`/tasks`, "error", "cannot-withdraw");
 
   await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "WITHDRAWN" } });
   revalidatePath(`/tasks/${app.taskId}`);
-  redirect(`/tasks/${app.taskId}?ok=withdrawn`);
+  flashRedirect(`/tasks/${app.taskId}`, "ok", "withdrawn");
 }
 
 
@@ -276,14 +277,14 @@ export async function uploadProofAction(formData: FormData) {
 
   const applicationId = String(formData.get("applicationId") || "");
   const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
-  if (!app || app.studentId !== user.id) redirect("/tasks?error=not-found");
-  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/tasks/${app.taskId}?error=not-ready`);
+  if (!app || app.studentId !== user.id) flashRedirect(`/tasks`, "error", "not-found");
+  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") flashRedirect(`/tasks/${app.taskId}`, "error", "not-ready");
 
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) redirect(`/applications/${applicationId}?error=proof-needed`);
+  if (!(file instanceof File) || file.size === 0) flashRedirect(`/applications/${applicationId}`, "error", "proof-needed");
 
   const proofUrl = await saveProofImage(file);
-  if (!proofUrl) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
+  if (!proofUrl) flashRedirect(`/tasks/${app.taskId}`, "error", "proof-bad-url");
 
   await prisma.taskApplication.update({
     where: { id: applicationId },
@@ -291,7 +292,7 @@ export async function uploadProofAction(formData: FormData) {
   });
 
   revalidatePath(`/tasks/${app.taskId}`);
-  redirect(`/tasks/${app.taskId}?ok=proof`);
+  flashRedirect(`/tasks/${app.taskId}`, "ok", "proof");
 }
 export async function sendMessageAction(_prev: ChatState, formData: FormData): Promise<ChatState> {
   const user = await getCurrentUser();
@@ -333,8 +334,8 @@ export async function decideApplicationAction(formData: FormData) {
     where: { id: applicationId },
     include: { task: { include: { applications: true } }, student: true },
   });
-  if (!app) redirect("/tasks?error=not-found");
-  if (app.status !== "PENDING") redirect(`/applications/${applicationId}?error=already-decided`);
+  if (!app) flashRedirect(`/tasks`, "error", "not-found");
+  if (app.status !== "PENDING") flashRedirect(`/applications/${applicationId}`, "error", "already-decided");
 
   if (decision === "reject") {
     await prisma.taskApplication.update({
@@ -346,11 +347,11 @@ export async function decideApplicationAction(formData: FormData) {
     });
     revalidatePath(`/tasks/${app.taskId}`);
     revalidatePath(`/applications/${applicationId}`);
-    redirect(`/applications/${applicationId}?ok=rejected`);
+    flashRedirect(`/applications/${applicationId}`, "ok", "rejected");
   }
 
   const taken = app.task.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
-  if (taken >= app.task.slots) redirect(`/applications/${applicationId}?error=no-slots`);
+  if (taken >= app.task.slots) flashRedirect(`/applications/${applicationId}`, "error", "no-slots");
 
   const willBeFull = taken + 1 >= app.task.slots;
 
@@ -388,7 +389,7 @@ export async function decideApplicationAction(formData: FormData) {
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath(`/applications/${applicationId}`);
-  redirect(`/applications/${applicationId}?ok=approved`);
+  flashRedirect(`/applications/${applicationId}`, "ok", "approved");
 }
 
 /** Ученик отправляет выполнение на проверку куратору. */
@@ -398,18 +399,18 @@ export async function submitForReviewAction(formData: FormData) {
   const applicationId = String(formData.get("applicationId") || "");
 
   const app = await prisma.taskApplication.findUnique({ where: { id: applicationId }, include: { task: true } });
-  if (!app || app.studentId !== user.id) redirect("/tasks?error=not-found");
-  if (app.status !== "APPROVED") redirect(`/tasks/${app.taskId}?error=not-ready`);
+  if (!app || app.studentId !== user.id) flashRedirect(`/tasks`, "error", "not-found");
+  if (app.status !== "APPROVED") flashRedirect(`/tasks/${app.taskId}`, "error", "not-ready");
 
   // фото приходит прямо вместе с отправкой: сохраняем его перед проверкой
   const file = formData.get("file");
   let proofUrl = app.proofUrl;
   if (file instanceof File && file.size > 0) {
     const saved = await saveProofImage(file);
-    if (!saved) redirect(`/tasks/${app.taskId}?error=proof-bad-url`);
+    if (!saved) flashRedirect(`/tasks/${app.taskId}`, "error", "proof-bad-url");
     proofUrl = saved;
   }
-  if (app.task.photoPolicy === "REQUIRED" && !proofUrl) redirect(`/applications/${applicationId}?error=proof-needed`);
+  if (app.task.photoPolicy === "REQUIRED" && !proofUrl) flashRedirect(`/applications/${applicationId}`, "error", "proof-needed");
 
   await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "SUBMITTED", proofUrl, proofAt: new Date() } });
   await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text: "Отправил выполнение на проверку." } });
@@ -424,7 +425,7 @@ export async function submitForReviewAction(formData: FormData) {
   });
 
   revalidatePath(`/tasks/${app.taskId}`);
-  redirect(`/tasks/${app.taskId}?ok=submitted`);
+  flashRedirect(`/tasks/${app.taskId}`, "ok", "submitted");
 }
 
 export async function completeApplicationAction(formData: FormData) {
@@ -436,12 +437,12 @@ export async function completeApplicationAction(formData: FormData) {
     where: { id: applicationId },
     include: { task: true, student: true },
   });
-  if (!app) redirect("/tasks?error=not-found");
-  if (app.status === "COMPLETED") redirect(`/applications/${applicationId}?error=already-reviewed`);
+  if (!app) flashRedirect(`/tasks`, "error", "not-found");
+  if (app.status === "COMPLETED") flashRedirect(`/applications/${applicationId}`, "error", "already-reviewed");
   // проверка обязательна: засчитать можно только то, что ученик отправил на проверку
-  if (app.status !== "SUBMITTED") redirect(`/applications/${applicationId}?error=not-submitted`);
+  if (app.status !== "SUBMITTED") flashRedirect(`/applications/${applicationId}`, "error", "not-submitted");
   if (app.task.photoPolicy === "REQUIRED" && !app.proofUrl) {
-    redirect(`/applications/${applicationId}?error=proof-needed`);
+    flashRedirect(`/applications/${applicationId}`, "error", "proof-needed");
   }
 
   const completedAt = new Date();
@@ -471,7 +472,7 @@ export async function completeApplicationAction(formData: FormData) {
       });
     });
   } catch (error) {
-    if (error instanceof AlreadyProcessedError) redirect(`/applications/${applicationId}?error=already-reviewed`);
+    if (error instanceof AlreadyProcessedError) flashRedirect(`/applications/${applicationId}`, "error", "already-reviewed");
     throw error;
   }
 
@@ -487,7 +488,7 @@ export async function completeApplicationAction(formData: FormData) {
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/rating");
-  redirect(`/applications/${applicationId}?ok=completed`);
+  flashRedirect(`/applications/${applicationId}`, "ok", "completed");
 }
 
 export async function markNoShowAction(formData: FormData) {
@@ -498,8 +499,8 @@ export async function markNoShowAction(formData: FormData) {
     where: { id: applicationId },
     include: { task: true, student: true },
   });
-  if (!app) redirect("/tasks?error=not-found");
-  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") redirect(`/applications/${applicationId}?error=not-assigned`);
+  if (!app) flashRedirect(`/tasks`, "error", "not-found");
+  if (app.status !== "APPROVED" && app.status !== "SUBMITTED") flashRedirect(`/applications/${applicationId}`, "error", "not-assigned");
 
   const penalty = Math.max(1, Math.round(app.task.points * 0.1));
 
@@ -530,7 +531,7 @@ export async function markNoShowAction(formData: FormData) {
       });
     });
   } catch (error) {
-    if (error instanceof AlreadyProcessedError) redirect(`/applications/${applicationId}?error=already-decided`);
+    if (error instanceof AlreadyProcessedError) flashRedirect(`/applications/${applicationId}`, "error", "already-decided");
     throw error;
   }
 
@@ -540,14 +541,14 @@ export async function markNoShowAction(formData: FormData) {
 
   revalidatePath(`/tasks/${app.taskId}`);
   revalidatePath("/dashboard");
-  redirect(`/applications/${applicationId}?ok=no-show`);
+  flashRedirect(`/applications/${applicationId}`, "ok", "no-show");
 }
 
 export async function cancelTaskAction(formData: FormData) {
   const user = await manager();
   const taskId = String(formData.get("taskId") || "");
   const task = await prisma.task.findUnique({ where: { id: taskId }, include: { applications: true } });
-  if (!task) redirect("/tasks?error=not-found");
+  if (!task) flashRedirect(`/tasks`, "error", "not-found");
 
   await prisma.$transaction([
     prisma.task.update({ where: { id: taskId }, data: { status: "CANCELLED" } }),
@@ -562,5 +563,5 @@ export async function cancelTaskAction(formData: FormData) {
 
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath("/tasks");
-  redirect(`/tasks/${taskId}?ok=cancelled`);
+  flashRedirect(`/tasks/${taskId}`, "ok", "cancelled");
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import path from "node:path";
+import { flashRedirect } from "@/lib/flash-server";
 import { mkdir as _mkdir, writeFile as _writeFile } from "node:fs/promises";
 
 const fs = { mkdir: _mkdir, writeFile: _writeFile };
@@ -24,7 +25,7 @@ export async function updateProfileAction(formData: FormData) {
   });
   revalidatePath("/profile");
   revalidatePath("/rating");
-  redirect("/profile?ok=profile");
+  flashRedirect(`/profile`, "ok", "profile");
 }
 
 export async function changePasswordAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
@@ -55,10 +56,10 @@ export async function updateAvatarAction(formData: FormData) {
   if (!user) redirect("/login");
 
   const file = formData.get("avatar");
-  if (!(file instanceof File) || file.size === 0) redirect("/profile?error=avatar");
+  if (!(file instanceof File) || file.size === 0) flashRedirect(`/profile`, "error", "avatar");
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  if (bytes.byteLength > 3 * 1024 * 1024) redirect("/profile?error=avatar-big");
+  if (bytes.byteLength > 3 * 1024 * 1024) flashRedirect(`/profile`, "error", "avatar-big");
 
   const dir = path.join(process.cwd(), "public", "uploads", "avatars");
   await fs.mkdir(dir, { recursive: true });
@@ -68,5 +69,5 @@ export async function updateAvatarAction(formData: FormData) {
   await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: `/uploads/avatars/${fileName}` } });
   revalidatePath("/profile");
   revalidatePath("/dashboard");
-  redirect("/profile?ok=avatar");
+  flashRedirect(`/profile`, "ok", "avatar");
 }

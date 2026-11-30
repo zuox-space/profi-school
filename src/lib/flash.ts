@@ -1,5 +1,6 @@
 /** Человеческие тексты для всплывающих уведомлений (ok/error в адресе страницы). */
 export const FLASH_OK: Record<string, string> = {
+  registered: "Заявка отправлена — ждём подтверждения администратора.",
   "user-updated": "Профиль пользователя сохранён.",
   "user-role": "Роль обновлена.",
   "user-points": "Курпоинты скорректированы.",
@@ -35,6 +36,7 @@ export const FLASH_OK: Record<string, string> = {
 };
 
 export const FLASH_ERROR: Record<string, string> = {
+  "password-required": "Смените пароль — вы вошли с разовым паролем.",
   "user-email-format": "E-mail указан неверно — нужен формат name@school.ru.",
   "user-email-taken": "Этот e-mail уже занят другим пользователем.",
   "user-class-format": "Класс указывается как 5, 7 или 10А.",

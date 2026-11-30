@@ -12,24 +12,24 @@ export async function requireUser(): Promise<User> {
 
 export async function requireAdmin(): Promise<User> {
   const user = await requireUser();
-  if (!isAdmin(user.role)) redirect("/dashboard?error=forbidden");
+  if (!isAdmin(user.role)) redirect("/dashboard");
   return user;
 }
 
 export async function requireVerifier(): Promise<User> {
   const user = await requireUser();
-  if (!canVerify(user.role)) redirect("/dashboard?error=forbidden");
+  if (!canVerify(user.role)) redirect("/dashboard");
   return user;
 }
 
 export async function requireStudent(): Promise<User> {
   const user = await requireUser();
-  if (user.role !== "STUDENT") redirect("/dashboard?error=student-only");
+  if (user.role !== "STUDENT") redirect("/dashboard");
   return user;
 }
 
 export async function requireAnyRole(roles: Role[]): Promise<User> {
   const user = await requireUser();
-  if (!roles.includes(user.role)) redirect("/dashboard?error=forbidden");
+  if (!roles.includes(user.role)) redirect("/dashboard");
   return user;
 }

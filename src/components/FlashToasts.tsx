@@ -1,38 +1,59 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { FLASH_ERROR, FLASH_OK } from "@/lib/flash";
 
+const COOKIE = "kp_flash";
+
+function readFlash(): { kind: "ok" | "error"; code: string } | null {
+  const entry = document.cookie.split("; ").find((part) => part.startsWith(`${COOKIE}=`));
+  if (!entry) return null;
+  document.cookie = `${COOKIE}=; Max-Age=0; path=/`;
+  const raw = decodeURIComponent(entry.slice(COOKIE.length + 1));
+  const [kind, ...rest] = raw.split(":");
+  const code = rest.join(":");
+  if (!code) return null;
+  return { kind: kind === "error" ? "error" : "ok", code };
+}
+
+function messageFor(kind: "ok" | "error", code: string): string {
+  const map = kind === "error" ? FLASH_ERROR : FLASH_OK;
+  if (map[code]) return map[code];
+  // код может быть уже готовым текстом (например «Категория не найдена»)
+  return /[А-Яа-яЁё\s]/.test(code) ? code : kind === "error" ? "Не удалось выполнить действие." : "Готово.";
+}
+
 /**
- * Показывает ok/error из адреса всплывающим уведомлением и сразу убирает
- * параметры из строки браузера — никаких сообщений в URL.
+ * Показывает результат действия из cookie `kp_flash` всплывающим уведомлением.
+ * Сами параметры `?ok=`/`?error=` вычищает middleware — в адресной строке их не видно никогда.
  */
 export function FlashToasts() {
-  const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const shown = useRef<string>("");
+  const lastPath = useRef<string>("");
 
   useEffect(() => {
-    const ok = searchParams.get("ok");
-    const error = searchParams.get("error");
-    if (!ok && !error) return;
+    lastPath.current = pathname;
 
-    const key = `${pathname}|${ok || ""}|${error || ""}`;
-    if (shown.current === key) return;
-    shown.current = key;
+    const show = () => {
+      const flash = readFlash();
+      if (!flash) return;
+      const text = messageFor(flash.kind, flash.code);
+      if (flash.kind === "error") toast.error(text);
+      else toast.success(text);
+    };
 
-    if (error) toast.error(FLASH_ERROR[error] || "Не удалось выполнить действие.");
-    else if (ok) toast.success(FLASH_OK[ok] || "Готово.");
+    show();
+    const timer = window.setInterval(show, 500);
+    const onFocus = () => show();
+    window.addEventListener("focus", onFocus);
 
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("ok");
-    params.delete("error");
-    const next = params.toString();
-    router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
-  }, [pathname, router, searchParams]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [pathname]);
 
   return null;
 }

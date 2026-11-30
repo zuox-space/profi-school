@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { flashRedirect } from "@/lib/flash-server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
@@ -15,7 +16,7 @@ const ROLES: Role[] = ["STUDENT", "CURATOR", "ADMIN"];
 async function guardAdmin() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!isAdmin(user.role)) redirect("/dashboard?error=forbidden");
+  if (!isAdmin(user.role)) flashRedirect(`/dashboard`, "error", "forbidden");
   return user;
 }
 
@@ -23,7 +24,7 @@ async function guardAdmin() {
 async function guardStaff() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!isStaff(user.role)) redirect("/dashboard?error=forbidden");
+  if (!isStaff(user.role)) flashRedirect(`/dashboard`, "error", "forbidden");
   return user;
 }
 
@@ -77,14 +78,14 @@ export async function approveUserAction(formData: FormData) {
   const position = String(formData.get("position") || "").trim();
 
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target || target.status !== "PENDING") redirect("/admin/requests?error=not-pending");
+  if (!target || target.status !== "PENDING") flashRedirect(`/admin/requests`, "error", "not-pending");
 
   const role = roleInput && ROLES.includes(roleInput) ? roleInput : target.role;
 
   let className: string | null = target.className;
   if (role === "STUDENT" && classInput) {
     className = normalizeClassName(classInput);
-    if (!className) redirect("/admin/requests?error=user-class-format");
+    if (!className) flashRedirect(`/admin/requests`, "error", "user-class-format");
   }
 
   await prisma.$transaction([
@@ -113,7 +114,7 @@ export async function approveUserAction(formData: FormData) {
   }
 
   revalidatePath("/admin");
-  redirect("/admin/requests?ok=approved");
+  flashRedirect(`/admin/requests`, "ok", "approved");
 }
 
 export async function rejectUserAction(formData: FormData) {
@@ -121,7 +122,7 @@ export async function rejectUserAction(formData: FormData) {
   const id = String(formData.get("userId") || "");
   const note = String(formData.get("note") || "").trim() || "Заявка отклонена администратором";
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) redirect("/admin/requests?error=not-found");
+  if (!target) flashRedirect(`/admin/requests`, "error", "not-found");
 
   await prisma.$transaction([
     prisma.user.update({ where: { id }, data: { status: "REJECTED", rejectionNote: note } }),
@@ -130,18 +131,18 @@ export async function rejectUserAction(formData: FormData) {
     }),
   ]);
   revalidatePath("/admin");
-  redirect("/admin/requests?ok=rejected");
+  flashRedirect(`/admin/requests`, "ok", "rejected");
 }
 
 export async function setRoleAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const role = String(formData.get("role") || "") as Role;
-  if (id === admin.id) redirect(`/admin/users/${id}?error=user-self-role`);
-  if (!ROLES.includes(role)) redirect(`/admin/users/${id}?error=not-found`);
+  if (id === admin.id) flashRedirect(`/admin/users/${id}`, "error", "user-self-role");
+  if (!ROLES.includes(role)) flashRedirect(`/admin/users/${id}`, "error", "not-found");
 
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) redirect("/admin/users?error=not-found");
+  if (!target) flashRedirect(`/admin/users`, "error", "not-found");
 
   await prisma.user.update({ where: { id }, data: { role } });
   await prisma.auditLog.create({
@@ -149,7 +150,7 @@ export async function setRoleAction(formData: FormData) {
   });
   revalidatePath("/admin");
   revalidatePath("/admin/users");
-  redirect(`/admin/users/${id}?ok=user-role`);
+  flashRedirect(`/admin/users/${id}`, "ok", "user-role");
 }
 
 /** Редактирование профиля ученика/сотрудника: ФИО, класс, должность, привязки. */
@@ -165,21 +166,21 @@ export async function updateUserAction(formData: FormData) {
   const reason = String(formData.get("reason") || "").trim();
 
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) redirect("/admin/users?error=not-found");
+  if (!target) flashRedirect(`/admin/users`, "error", "not-found");
 
   // e-mail — это логин: проверяем формат и уникальность
   let email = target.email;
   if (emailInput && emailInput !== target.email) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailInput)) redirect(`/admin/users/${id}?error=user-email-format`);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailInput)) flashRedirect(`/admin/users/${id}`, "error", "user-email-format");
     const taken = await prisma.user.findUnique({ where: { email: emailInput }, select: { id: true } });
-    if (taken && taken.id !== id) redirect(`/admin/users/${id}?error=user-email-taken`);
+    if (taken && taken.id !== id) flashRedirect(`/admin/users/${id}`, "error", "user-email-taken");
     email = emailInput;
   }
 
   let className: string | null = target.className;
   if (target.role === "STUDENT" && classInput) {
     className = normalizeClassName(classInput);
-    if (!className) redirect(`/admin/users/${id}?error=user-class-format`);
+    if (!className) flashRedirect(`/admin/users/${id}`, "error", "user-class-format");
   }
 
   await prisma.user.update({
@@ -210,7 +211,7 @@ export async function updateUserAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/profile");
   revalidatePath("/admin/users");
-  redirect(`/admin/users/${id}?ok=user-updated`);
+  flashRedirect(`/admin/users/${id}`, "ok", "user-updated");
 }
 
 /** Отметить ученика выбывшим из школы. История и статистика за прошлые периоды сохраняются. */
@@ -220,7 +221,7 @@ export async function markStudentLeftAction(formData: FormData) {
   const reason = String(formData.get("reason") || "").trim() || "Выбыл из школы";
   const back = formData.get("back") === "1";
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target || target.role !== "STUDENT") redirect("/admin/users?error=not-found");
+  if (!target || target.role !== "STUDENT") flashRedirect(`/admin/users`, "error", "not-found");
 
   await prisma.user.update({
     where: { id },
@@ -240,21 +241,21 @@ export async function markStudentLeftAction(formData: FormData) {
   revalidatePath("/admin/users");
   revalidatePath("/reports");
   revalidatePath("/rating");
-  redirect(back ? `/admin/users/${id}?ok=user-returned` : `/admin/users/${id}?ok=user-left`);
+  flashRedirect(`/admin/users/${id}`, "ok", back ? "user-returned" : "user-left");
 }
 
 export async function blockUserAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("userId") || "");
   const action = String(formData.get("action") || "");
-  if (id === admin.id) redirect(`/admin/users/${id}?error=user-self-block`);
+  if (id === admin.id) flashRedirect(`/admin/users/${id}`, "error", "user-self-block");
   await prisma.user.update({
     where: { id },
     data: { status: action === "block" ? "BLOCKED" : "ACTIVE" },
   });
   revalidatePath("/admin");
   revalidatePath("/admin/users");
-  redirect(`/admin/users/${id}?ok=user-status`);
+  flashRedirect(`/admin/users/${id}`, "ok", "user-status");
 }
 
 export async function adjustPointsAction(formData: FormData) {
@@ -262,13 +263,13 @@ export async function adjustPointsAction(formData: FormData) {
   const id = String(formData.get("userId") || "");
   const amount = Number(formData.get("amount"));
   const comment = String(formData.get("comment") || "").trim() || "Корректировка администратора";
-  if (!Number.isFinite(amount) || amount === 0) redirect(`/admin/users/${id}?error=user-amount`);
+  if (!Number.isFinite(amount) || amount === 0) flashRedirect(`/admin/users/${id}`, "error", "user-amount");
 
   const user = await prisma.user.findUnique({ where: { id } });
-  if (!user) redirect("/admin/users?error=not-found");
+  if (!user) flashRedirect(`/admin/users`, "error", "not-found");
 
   const nextBalance = user.balance + amount;
-  if (nextBalance < 0) redirect(`/admin/users/${id}?error=user-negative`);
+  if (nextBalance < 0) flashRedirect(`/admin/users/${id}`, "error", "user-negative");
 
   const earned = amount > 0 ? user.totalEarned + amount : user.totalEarned;
 
@@ -295,7 +296,7 @@ export async function adjustPointsAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/users");
   revalidatePath("/profile");
-  redirect(`/admin/users/${id}?ok=user-points`);
+  flashRedirect(`/admin/users/${id}`, "ok", "user-points");
 }
 
 export async function saveRateAction(formData: FormData) {
@@ -309,7 +310,7 @@ export async function saveRateAction(formData: FormData) {
   });
   revalidatePath("/admin/categories");
   revalidatePath("/tasks");
-  redirect("/admin/categories?ok=rate");
+  flashRedirect(`/admin/categories`, "ok", "rate");
 }
 
 /** Новая категория (ставка) начисления. */
@@ -319,14 +320,14 @@ export async function createCategoryAction(formData: FormData) {
   const code = String(formData.get("code") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
   const icon = String(formData.get("icon") || "✨").trim().slice(0, 4);
 
-  if (title.length < 3) redirect("/admin/categories?error=award-title");
-  if (!code) redirect("/admin/categories?error=award-title");
+  if (title.length < 3) flashRedirect(`/admin/categories`, "error", "award-title");
+  if (!code) flashRedirect(`/admin/categories`, "error", "award-title");
 
   // ставка больше не нужна: сумма задаётся в самом задании
   await prisma.category.create({ data: { title, code, pointsPerUnit: 0, unitLabel: "задание", icon } });
   revalidatePath("/admin/categories");
   revalidatePath("/tasks/new");
-  redirect("/admin/categories?ok=rate");
+  flashRedirect(`/admin/categories`, "ok", "rate");
 }
 
 /** Уровень: создание или обновление порога. */
@@ -337,8 +338,8 @@ export async function saveLevelAction(formData: FormData) {
   const icon = String(formData.get("icon") || "🌱").trim().slice(0, 4);
   const min = Number(formData.get("minTotalEarned"));
 
-  if (name.length < 2) redirect("/admin/levels?error=level-name");
-  if (!Number.isFinite(min) || min < 0) redirect("/admin/levels?error=rate");
+  if (name.length < 2) flashRedirect(`/admin/levels`, "error", "level-name");
+  if (!Number.isFinite(min) || min < 0) flashRedirect(`/admin/levels`, "error", "rate");
 
   if (id) {
     await prisma.level.update({ where: { id }, data: { name, icon, minTotalEarned: Math.round(min) } });
@@ -347,7 +348,7 @@ export async function saveLevelAction(formData: FormData) {
   }
   revalidatePath("/admin/levels");
   revalidatePath("/dashboard");
-  redirect("/admin/levels?ok=level");
+  flashRedirect(`/admin/levels`, "ok", "level");
 }
 
 export async function createAwardAction(formData: FormData) {
@@ -363,30 +364,30 @@ export async function createAwardAction(formData: FormData) {
   const uploaded = file instanceof File ? await saveUploadedImage(file) : null;
   const imageUrl = uploaded || imageInput || null;
 
-  if (title.length < 3) redirect("/admin/awards?error=award-title");
-  if (!Number.isFinite(price) || price <= 0) redirect("/admin/awards?error=award-price");
+  if (title.length < 3) flashRedirect(`/admin/awards`, "error", "award-title");
+  if (!Number.isFinite(price) || price <= 0) flashRedirect(`/admin/awards`, "error", "award-price");
 
   await prisma.award.create({
     data: { title, price: Math.round(price), stock: Number.isFinite(stock) ? Math.max(0, Math.round(stock)) : 0, partner, emoji, description, imageUrl },
   });
   revalidatePath("/admin");
   revalidatePath("/marketplace");
-  redirect("/admin/awards?ok=award");
+  flashRedirect(`/admin/awards`, "ok", "award");
 }
 
 /** Выдача награды по коду: куратор вводит код, видит товар и ученика, подтверждает выдачу. */
 export async function issueRedemptionAction(formData: FormData) {
   const admin = await guardAdmin();
   const code = String(formData.get("code") || "").trim().toUpperCase();
-  if (!code) redirect("/admin/redemptions?error=code-required");
+  if (!code) flashRedirect(`/admin/redemptions`, "error", "code-required");
 
   const redemption = await prisma.redemption.findUnique({
     where: { code },
     include: { award: true, user: true },
   });
-  if (!redemption) redirect(`/admin/redemptions?error=not-found&code=${encodeURIComponent(code)}`);
-  if (redemption.status === "USED") redirect(`/admin/redemptions?error=already-used&code=${encodeURIComponent(code)}`);
-  if (redemption.status === "CANCELLED") redirect(`/admin/redemptions?error=cancelled&code=${encodeURIComponent(code)}`);
+  if (!redemption) flashRedirect(`/admin/redemptions`, "error", "not-found");
+  if (redemption.status === "USED") flashRedirect(`/admin/redemptions`, "error", "already-used");
+  if (redemption.status === "CANCELLED") flashRedirect(`/admin/redemptions`, "error", "cancelled");
 
   await prisma.$transaction([
     prisma.redemption.update({
@@ -406,14 +407,14 @@ export async function issueRedemptionAction(formData: FormData) {
 
   revalidatePath("/admin/redemptions");
   revalidatePath("/marketplace");
-  redirect(`/admin/redemptions?ok=issued&code=${encodeURIComponent(code)}`);
+  flashRedirect(`/admin/redemptions`, "ok", "issued");
 }
 
 /** Поиск кода без выдачи (предпросмотр). */
 export async function lookupRedemptionAction(formData: FormData) {
   await guardAdmin();
   const code = String(formData.get("code") || "").trim().toUpperCase();
-  if (!code) redirect("/admin/redemptions?error=code-required");
+  if (!code) flashRedirect(`/admin/redemptions`, "error", "code-required");
   redirect(`/admin/redemptions?code=${encodeURIComponent(code)}`);
 }
 
@@ -422,7 +423,7 @@ export async function updateAwardAction(formData: FormData) {
   await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
-  if (!award) redirect("/admin/awards?error=not-found");
+  if (!award) flashRedirect(`/admin/awards`, "error", "not-found");
 
   const title = String(formData.get("title") || "").trim() || award.title;
   const description = String(formData.get("description") || "").trim() || null;
@@ -454,7 +455,7 @@ export async function updateAwardAction(formData: FormData) {
   await prisma.auditLog.create({ data: { action: "AWARD_UPDATED", entity: "Award", entityId: id, meta: { price } } });
   revalidatePath("/admin/awards");
   revalidatePath("/marketplace");
-  redirect("/marketplace?ok=award");
+  flashRedirect(`/marketplace`, "ok", "award");
 }
 
 /** Снять награду с продажи: архив, остаток 0. Купленные награды у учеников остаются. */
@@ -462,13 +463,13 @@ export async function archiveAwardAction(formData: FormData) {
   await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
-  if (!award) redirect("/marketplace?error=not-found");
+  if (!award) flashRedirect(`/marketplace`, "error", "not-found");
 
   await prisma.award.update({ where: { id }, data: { archivedAt: new Date(), isActive: false, stock: 0 } });
   await prisma.auditLog.create({ data: { action: "AWARD_ARCHIVED", entity: "Award", entityId: id } });
 
   revalidatePath("/marketplace");
-  redirect("/marketplace?ok=archived");
+  flashRedirect(`/marketplace`, "ok", "archived");
 }
 
 /** Вернуть награду на витрину. */
@@ -479,18 +480,18 @@ export async function restoreAwardAction(formData: FormData) {
   await prisma.auditLog.create({ data: { action: "AWARD_RESTORED", entity: "Award", entityId: id } });
 
   revalidatePath("/marketplace");
-  redirect("/marketplace?ok=restored");
+  flashRedirect(`/marketplace`, "ok", "restored");
 }
 
 export async function toggleAwardAction(formData: FormData) {
   await guardAdmin();
   const id = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id } });
-  if (!award) redirect("/admin/awards?error=not-found");
+  if (!award) flashRedirect(`/admin/awards`, "error", "not-found");
   await prisma.award.update({ where: { id }, data: { isActive: !award.isActive } });
   revalidatePath("/admin");
   revalidatePath("/marketplace");
-  redirect("/admin/awards?ok=award");
+  flashRedirect(`/admin/awards`, "ok", "award");
 }
 
 
@@ -504,14 +505,14 @@ export async function saveLevelCharacterAction(formData: FormData) {
   const classTo = Number.parseInt(String(formData.get("classTo") || ""), 10);
   const keepImage = String(formData.get("currentImage") || "");
 
-  if (!levelId) redirect("/admin/levels?error=level-name");
-  if (!Number.isFinite(classFrom) || classFrom < 1 || classFrom > 11) redirect("/admin/levels?error=user-class-format-range");
-  if (!Number.isFinite(classTo) || classTo < classFrom || classTo > 11) redirect("/admin/levels?error=user-class-format-range");
+  if (!levelId) flashRedirect(`/admin/levels`, "error", "level-name");
+  if (!Number.isFinite(classFrom) || classFrom < 1 || classFrom > 11) flashRedirect(`/admin/levels`, "error", "user-class-format-range");
+  if (!Number.isFinite(classTo) || classTo < classFrom || classTo > 11) flashRedirect(`/admin/levels`, "error", "user-class-format-range");
 
   const file = formData.get("image");
   const uploaded = file instanceof File && file.size > 0 ? await saveUploadedImage(file) : null;
   const imageUrl = uploaded ?? keepImage;
-  if (!imageUrl) redirect("/admin/levels?error=no-image");
+  if (!imageUrl) flashRedirect(`/admin/levels`, "error", "no-image");
 
   const existing = id
     ? await prisma.levelCharacter.findUnique({ where: { id } })
@@ -525,7 +526,7 @@ export async function saveLevelCharacterAction(formData: FormData) {
 
   revalidatePath("/admin/levels");
   revalidatePath("/dashboard");
-  redirect("/admin/levels?ok=level");
+  flashRedirect(`/admin/levels`, "ok", "level");
 }
 
 /** Удаление привязки фото персонажа. */
@@ -535,7 +536,7 @@ export async function deleteLevelCharacterAction(formData: FormData) {
   if (id) await prisma.levelCharacter.delete({ where: { id } }).catch(() => null);
   revalidatePath("/admin/levels");
   revalidatePath("/dashboard");
-  redirect("/admin/levels?ok=level");
+  flashRedirect(`/admin/levels`, "ok", "level");
 }
 
 
@@ -543,12 +544,12 @@ export async function deleteLevelCharacterAction(formData: FormData) {
 export async function issueRedemptionByIdAction(formData: FormData) {
   const admin = await guardAdmin();
   const id = String(formData.get("redemptionId") || "");
-  if (!id) redirect("/admin/redemptions?error=not-found");
+  if (!id) flashRedirect(`/admin/redemptions`, "error", "not-found");
 
   const redemption = await prisma.redemption.findUnique({ where: { id }, include: { award: true } });
-  if (!redemption) redirect("/admin/redemptions?error=not-found");
-  if (redemption.status === "USED") redirect("/admin/redemptions?error=already-used");
-  if (redemption.status === "CANCELLED") redirect("/admin/redemptions?error=cancelled");
+  if (!redemption) flashRedirect(`/admin/redemptions`, "error", "not-found");
+  if (redemption.status === "USED") flashRedirect(`/admin/redemptions`, "error", "already-used");
+  if (redemption.status === "CANCELLED") flashRedirect(`/admin/redemptions`, "error", "cancelled");
 
   await prisma.$transaction([
     prisma.redemption.update({ where: { id }, data: { status: "USED", issuedById: admin.id } }),
@@ -565,5 +566,5 @@ export async function issueRedemptionByIdAction(formData: FormData) {
 
   revalidatePath("/admin/redemptions");
   revalidatePath("/marketplace");
-  redirect("/admin/redemptions?ok=issued");
+  flashRedirect(`/admin/redemptions`, "ok", "issued");
 }

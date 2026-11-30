@@ -35,6 +35,28 @@ async function verify(token: string, type: "access" | "refresh") {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // ---------------------------------------------------------------
+  // Уведомления о результате действия (?ok=/?error=) никогда не должны
+  // попадать в адресную строку: перехватываем их здесь, кладём в cookie
+  // и сразу редиректим на чистый URL. Клиент покажет тост из cookie.
+  // ---------------------------------------------------------------
+  const flashOk = req.nextUrl.searchParams.get("ok");
+  const flashError = req.nextUrl.searchParams.get("error");
+  if (flashOk || flashError) {
+    const url = req.nextUrl.clone();
+    url.searchParams.delete("ok");
+    url.searchParams.delete("error");
+    const response = NextResponse.redirect(url);
+    const kind = flashError ? "error" : "ok";
+    response.cookies.set("kp_flash", `${kind}:${encodeURIComponent((flashError || flashOk || "").slice(0, 300))}`, {
+      path: "/",
+      maxAge: 20,
+      sameSite: "lax",
+      httpOnly: false,
+    });
+    return response;
+  }
+
   // Без AUTH_SECRET сессию проверить нельзя — не пускаем в приватные разделы
   // вместо того, чтобы молча принимать токены с пустым ключом.
   if (!process.env.AUTH_SECRET && pathname !== "/api/auth/refresh") {
@@ -81,14 +103,7 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/deeds/:path*",
-    "/tasks/:path*",
-    "/marketplace/:path*",
-    "/rating/:path*",
-    "/profile/:path*",
-    "/admin/:path*",
-    "/reports/:path*",
-    "/api/auth/refresh",
+    // все страницы, кроме статики и служебных API — чтобы вычищать ?ok=/?error= везде
+    "/((?!_next/static|_next/image|icons|uploads|characters|api/proofs|favicon).*)",
   ],
 };

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { flashRedirect } from "@/lib/flash-server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
@@ -26,13 +27,13 @@ class OutOfStockError extends Error {}
 export async function redeemAction(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "STUDENT") redirect("/marketplace?error=students-only");
+  if (user.role !== "STUDENT") flashRedirect(`/marketplace`, "error", "students-only");
 
   const awardId = String(formData.get("awardId") || "");
   const award = await prisma.award.findUnique({ where: { id: awardId } });
-  if (!award || !award.isActive || award.archivedAt) redirect("/marketplace?error=award-unavailable");
-  if (award.stock <= 0) redirect("/marketplace?error=out-of-stock");
-  if (user.balance < award.price) redirect("/marketplace?error=not-enough");
+  if (!award || !award.isActive || award.archivedAt) flashRedirect(`/marketplace`, "error", "award-unavailable");
+  if (award.stock <= 0) flashRedirect(`/marketplace`, "error", "out-of-stock");
+  if (user.balance < award.price) flashRedirect(`/marketplace`, "error", "not-enough");
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -64,13 +65,13 @@ export async function redeemAction(formData: FormData) {
       });
     });
   } catch (error) {
-    if (error instanceof NotEnoughPointsError) redirect("/marketplace?error=not-enough");
-    if (error instanceof OutOfStockError) redirect("/marketplace?error=out-of-stock");
+    if (error instanceof NotEnoughPointsError) flashRedirect(`/marketplace`, "error", "not-enough");
+    if (error instanceof OutOfStockError) flashRedirect(`/marketplace`, "error", "out-of-stock");
     throw error;
   }
 
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
   revalidatePath("/my-awards");
-  redirect("/marketplace?ok=redeemed");
+  flashRedirect(`/marketplace`, "ok", "redeemed");
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { flashRedirect } from "@/lib/flash-server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -82,26 +83,26 @@ export async function cancelDeedAction(formData: FormData) {
   const id = String(formData.get("deedId") || "");
   const deed = await prisma.deed.findUnique({ where: { id } });
   if (!deed || deed.authorId !== user.id || deed.status !== "PENDING") {
-    redirect("/deeds?error=cannot-cancel");
+    flashRedirect(`/deeds`, "error", "cannot-cancel");
   }
   await prisma.deed.delete({ where: { id } });
   revalidatePath("/deeds");
   revalidatePath("/dashboard");
-  redirect("/deeds?ok=cancelled");
+  flashRedirect(`/deeds`, "ok", "cancelled");
 }
 
 export async function reviewDeedAction(formData: FormData) {
   const reviewer = await getCurrentUser();
   if (!reviewer) redirect("/login");
-  if (!canVerify(reviewer.role)) redirect("/dashboard?error=forbidden");
+  if (!canVerify(reviewer.role)) flashRedirect(`/dashboard`, "error", "forbidden");
 
   const deedId = String(formData.get("deedId") || "");
   const decision = String(formData.get("decision") || "");
   const note = String(formData.get("note") || "").trim() || null;
 
   const deed = await prisma.deed.findUnique({ where: { id: deedId }, include: { author: true } });
-  if (!deed || deed.status !== "PENDING") redirect("/deeds/queue?error=already-reviewed");
-  if (deed.authorId === reviewer.id) redirect("/deeds/queue?error=self-verification");
+  if (!deed || deed.status !== "PENDING") flashRedirect(`/deeds/queue`, "error", "already-reviewed");
+  if (deed.authorId === reviewer.id) flashRedirect(`/deeds/queue`, "error", "self-verification");
 
   if (decision === "reject") {
     await prisma.deed.update({
@@ -110,7 +111,7 @@ export async function reviewDeedAction(formData: FormData) {
     });
     revalidatePath("/deeds/queue");
     revalidatePath("/deeds");
-    redirect("/deeds/queue?ok=rejected");
+    flashRedirect(`/deeds/queue`, "ok", "rejected");
   }
 
   const balance = await prisma.transaction.aggregate({ where: { userId: deed.authorId }, _sum: { amount: true } });
@@ -165,5 +166,5 @@ export async function reviewDeedAction(formData: FormData) {
   revalidatePath("/deeds/queue");
   revalidatePath("/deeds");
   revalidatePath("/dashboard");
-  redirect("/deeds/queue?ok=approved");
+  flashRedirect(`/deeds/queue`, "ok", "approved");
 }

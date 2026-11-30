@@ -2,6 +2,7 @@
 
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
+import { flashRedirect } from "@/lib/flash-server";
 import { z } from "zod";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -68,7 +69,7 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
     return { error: "Не удалось создать аккаунт. Попробуйте ещё раз" };
   }
 
-  redirect("/login?registered=1");
+  flashRedirect("/login", "ok", "registered");
 }
 
 const loginSchema = z.object({
@@ -111,7 +112,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   resetRateLimit(`login-email:${parsed.data.email}`);
   await createSession(user.id, user.role);
   // сотрудник, которому выдали разовый пароль, сначала меняет его
-  if (user.mustChangePassword) redirect("/profile?password=required");
+  if (user.mustChangePassword) flashRedirect("/profile", "error", "password-required");
   redirect("/dashboard");
 }
 

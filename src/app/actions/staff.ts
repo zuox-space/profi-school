@@ -1,6 +1,7 @@
 "use server";
 
 import { randomInt } from "crypto";
+import { flashRedirect } from "@/lib/flash-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -14,7 +15,7 @@ const STAFF_ROLES: Role[] = ["CURATOR", "ADMIN"];
 async function guard() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!isAdmin(user.role)) redirect("/dashboard?error=forbidden");
+  if (!isAdmin(user.role)) flashRedirect(`/dashboard`, "error", "forbidden");
   return user;
 }
 
@@ -33,12 +34,12 @@ export async function createStaffAction(formData: FormData) {
   const externalId = String(formData.get("externalId") || "").trim();
   const maxId = String(formData.get("maxId") || "").trim();
 
-  if (fullName.length < 3) redirect("/admin/staff?error=name");
-  if (!/^[^@\s]+@[^@\s]+\.[a-zа-я]{2,}$/i.test(email)) redirect("/admin/staff?error=email");
-  if (!STAFF_ROLES.includes(role)) redirect("/admin/staff?error=role");
+  if (fullName.length < 3) flashRedirect(`/admin/staff`, "error", "name");
+  if (!/^[^@\s]+@[^@\s]+\.[a-zа-я]{2,}$/i.test(email)) flashRedirect(`/admin/staff`, "error", "email");
+  if (!STAFF_ROLES.includes(role)) flashRedirect(`/admin/staff`, "error", "role");
 
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) redirect("/admin/staff?error=exists");
+  if (existing) flashRedirect(`/admin/staff`, "error", "exists");
 
   const password = generatePassword();
 
@@ -64,7 +65,7 @@ export async function createStaffAction(formData: FormData) {
 
   revalidatePath("/admin/staff");
   revalidatePath("/admin/users");
-  redirect(`/admin/staff?ok=created&pwd=${password}&who=${encodeURIComponent(email)}`);
+  flashRedirect(`/admin/staff`, "ok", "created");
 }
 
 /** Сброс пароля: выдаётся новый разовый, старый перестаёт работать. */
@@ -72,7 +73,7 @@ export async function resetStaffPasswordAction(formData: FormData) {
   const admin = await guard();
   const id = String(formData.get("userId") || "");
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) redirect("/admin/staff?error=not-found");
+  if (!target) flashRedirect(`/admin/staff`, "error", "not-found");
 
   const password = generatePassword();
   await prisma.user.update({
@@ -85,5 +86,5 @@ export async function resetStaffPasswordAction(formData: FormData) {
   });
 
   revalidatePath("/admin/staff");
-  redirect(`/admin/staff?ok=reset&pwd=${password}&who=${encodeURIComponent(target.email)}`);
+  flashRedirect(`/admin/staff`, "ok", "reset");
 }
