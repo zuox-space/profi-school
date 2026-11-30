@@ -104,6 +104,6 @@ export async function middleware(req: NextRequest) {
 export const config = {
   matcher: [
     // все страницы, кроме статики и служебных API — чтобы вычищать ?ok=/?error= везде
-    "/((?!_next/static|_next/image|icons|uploads|characters|api/proofs|favicon).*)",
+    "/((?!_next/static|_next/image|icons|uploads|characters|api/proofs|api/files|favicon).*)",
   ],
 };

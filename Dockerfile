@@ -47,8 +47,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/public/uploads ./demo-uploads
 # схема и ограничения БД + сам Prisma CLI для db push на старте
 COPY --from=builder /app/prisma ./prisma
 RUN npm i -g prisma@6.1.0 --no-fund --no-audit \
-    && mkdir -p /app/public/uploads/avatars /app/public/uploads/proofs /app/storage/proofs \
-    && touch /app/public/uploads/.keep /app/storage/proofs/.keep \
+    && mkdir -p /app/public/uploads/avatars /app/public/uploads/proofs /app/storage/proofs /app/storage/uploads \
+    && touch /app/public/uploads/.keep /app/storage/proofs/.keep /app/storage/uploads/.keep \
     && chown -R nextjs:nodejs /app/public/uploads /app/storage /app/demo-uploads
 
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

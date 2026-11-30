@@ -2,7 +2,7 @@
 set -e
 
 # ---- каталоги для загруженных файлов (могут быть смонтированы как volume) ----
-mkdir -p /app/public/uploads/avatars /app/public/uploads/proofs /app/storage/proofs 2>/dev/null || true
+mkdir -p /app/public/uploads/avatars /app/public/uploads/proofs /app/storage/proofs /app/storage/uploads 2>/dev/null || true
 
 # если volume пустой — добираем демо-картинки из образа (только недостающие файлы)
 if [ -d /app/demo-uploads ]; then

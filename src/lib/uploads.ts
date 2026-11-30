@@ -13,10 +13,21 @@ const ALLOWED = new Map([
 const MAX_BYTES = 3 * 1024 * 1024;
 
 /**
- * Сохраняет загруженное изображение в public/uploads и возвращает публичный URL.
- * Ограничения: только картинки до 3 МБ. Для продакшена с S3 этот модуль меняется
- * на загрузку в объектное хранилище — интерфейс функции остаётся тем же.
+ * Каталог публичных картинок. Лежит ВНЕ public, чтобы файлы, загруженные
+ * после сборки образа, отдавались нашим роутом /api/files — Next в standalone
+ * раздаёт только те файлы public, что были в образе.
+ * Каталог можно переопределить переменной UPLOAD_DIR (например, на volume).
  */
+export function uploadsDir(): string {
+  return process.env.UPLOAD_DIR || path.join(process.cwd(), "storage", "uploads");
+}
+
+/** Старое место (public/uploads) — нужно, чтобы продолжать отдавать демо-файлы. */
+export function legacyUploadsDir(): string {
+  return path.join(process.cwd(), "public", "uploads");
+}
+
+/** Сохраняет загруженное изображение и возвращает URL через /api/files. */
 export async function saveUploadedImage(file: File): Promise<string | null> {
   if (!file || file.size === 0) return null;
   if (file.size > MAX_BYTES) return null;
@@ -26,14 +37,13 @@ export async function saveUploadedImage(file: File): Promise<string | null> {
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const name = `${randomUUID()}.${ext}`;
-  const dir = path.join(process.cwd(), "public", "uploads");
+  const dir = uploadsDir();
 
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, name), buffer);
 
-  return `/uploads/${name}`;
+  return `/api/files/${name}`;
 }
-
 
 /**
  * Фото-подтверждение выполнения: кладём ВНЕ public, чтобы файл нельзя было
