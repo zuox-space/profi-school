@@ -1,14 +1,10 @@
 "use server";
 
-import path from "node:path";
 import { flashRedirect } from "@/lib/flash-server";
-import { mkdir as _mkdir, writeFile as _writeFile } from "node:fs/promises";
-
-const fs = { mkdir: _mkdir, writeFile: _writeFile };
-
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { saveUploadedImage } from "@/lib/uploads";
 import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import type { AuthState } from "@/app/actions/auth";
 
@@ -57,16 +53,13 @@ export async function updateAvatarAction(formData: FormData) {
 
   const file = formData.get("avatar");
   if (!(file instanceof File) || file.size === 0) flashRedirect(`/profile`, "error", "avatar");
+  if (file.size > 3 * 1024 * 1024) flashRedirect(`/profile`, "error", "avatar-big");
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (bytes.byteLength > 3 * 1024 * 1024) flashRedirect(`/profile`, "error", "avatar-big");
+  // сохраняем через общий модуль: файл попадает в storage и отдаётся /api/files
+  const avatarUrl = await saveUploadedImage(file);
+  if (!avatarUrl) flashRedirect(`/profile`, "error", "avatar");
 
-  const dir = path.join(process.cwd(), "public", "uploads", "avatars");
-  await fs.mkdir(dir, { recursive: true });
-  const fileName = `${user.id}-${Date.now()}.png`;
-  await fs.writeFile(path.join(dir, fileName), bytes);
-
-  await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: `/uploads/avatars/${fileName}` } });
+  await prisma.user.update({ where: { id: user.id }, data: { avatarUrl } });
   revalidatePath("/profile");
   revalidatePath("/dashboard");
   flashRedirect(`/profile`, "ok", "avatar");

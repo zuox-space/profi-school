@@ -29,7 +29,7 @@ export function AvatarModal({ action, name, children }: { action: (formData: For
               </button>
             </div>
 
-            <form action={action} className="mt-3 space-y-3">
+            <form action={action} className="mt-3 space-y-3" onSubmit={() => setOpen(false)}>
               <ImageCropper name={name} />
               <div className="flex gap-2">
                 <button type="button" className="btn btn-ghost flex-1" onClick={() => setOpen(false)}>

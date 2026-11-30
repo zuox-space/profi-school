@@ -63,7 +63,7 @@ export function AwardEditModal({ award }: { award: Award }) {
               </button>
             </div>
 
-            <form action={updateAwardAction} encType="multipart/form-data" className="mt-3 space-y-3">
+            <form action={updateAwardAction} encType="multipart/form-data" className="mt-3 space-y-3" onSubmit={() => setOpen(false)}>
               <input type="hidden" name="awardId" value={award.id} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">

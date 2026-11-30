@@ -41,7 +41,7 @@ export function AwardCreateModal() {
               </button>
             </div>
 
-            <form action={createAwardAction} encType="multipart/form-data" className="mt-3 space-y-3">
+            <form action={createAwardAction} encType="multipart/form-data" className="mt-3 space-y-3" onSubmit={() => setOpen(false)}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label className="label text-xs">Название</label>
