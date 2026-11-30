@@ -7,8 +7,9 @@ import { logoutAction } from "@/app/actions/auth";
 import { ROLE_LABEL, canIssue, canVerify, isAdmin } from "@/lib/roles";
 import { formatPoints } from "@/lib/points";
 import { getLevels, levelForWith } from "@/lib/levels";
+import { BadgeWatcher } from "@/components/BadgeWatcher";
 
-type NavItem = { href: string; label: string; icon: IconName; show: boolean };
+type NavItem = { href: string; label: string; icon: IconName; show: boolean; count?: number };
 type AdminItem = { href: string; label: string; icon: IconName; count?: number };
 
 export async function AppShell({
@@ -22,17 +23,22 @@ export async function AppShell({
   children: React.ReactNode;
   pendingAdmin?: number;
 }) {
+  const [pendingUsers, pendingVerification] = await Promise.all([
+    isAdmin(user.role) ? prisma.user.count({ where: { status: "PENDING" } }) : 0,
+    canVerify(user.role) ? prisma.taskApplication.count({ where: { status: "SUBMITTED" } }) : 0,
+  ]);
+
   const allItems: NavItem[] = [
     { href: "/dashboard", label: "Кабинет", icon: "home", show: true },
     { href: "/tasks", label: "Задания школы", icon: "clipboard", show: true },
-    { href: "/applications", label: "Отклики", icon: "users", show: canVerify(user.role) },
+    { href: "/applications", label: "Отклики", icon: "users", show: canVerify(user.role), count: pendingVerification },
     { href: "/my-history", label: "История выполнения", icon: "chart", show: user.role === "STUDENT" },
   ];
   const items = allItems.filter((i) => i.show);
 
   const adminItems: AdminItem[] = isAdmin(user.role)
     ? [
-        { href: "/admin/requests", label: "Заявки", icon: "users", count: pendingAdmin },
+        { href: "/admin/requests", label: "Заявки", icon: "users", count: pendingAdmin ?? pendingUsers },
         { href: "/admin/users", label: "Пользователи", icon: "user" },
         { href: "/admin/staff", label: "Сотрудники", icon: "shield" },
         { href: "/admin/categories", label: "Категории", icon: "chart" },
@@ -51,6 +57,9 @@ export async function AppShell({
 
   return (
     <div className="min-h-screen bg-mist">
+      {(isAdmin(user.role) || canVerify(user.role)) && (
+        <BadgeWatcher pendingUsers={pendingUsers} pendingVerification={pendingVerification} />
+      )}
       <div className="mx-auto flex min-h-screen w-full max-w-[1560px]">
         {/* сайдбар */}
         <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-gradient-to-b from-brand-800 to-brand-900 px-3 py-5 md:flex">
@@ -63,7 +72,12 @@ export async function AppShell({
             {items.map((item) => (
               <Link key={item.href} href={item.href} className={`nav-link ${active === item.href ? "nav-link-active" : ""}`}>
                 <Icon name={item.icon} className="h-[17px] w-[17px]" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {typeof item.count === "number" && item.count > 0 && (
+                  <span className="rounded-full bg-accent-500 px-1.5 text-xs font-bold text-white">
+                    {item.count > 9 ? "9+" : item.count}
+                  </span>
+                )}
               </Link>
             ))}
 
