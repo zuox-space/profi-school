@@ -21,7 +21,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: { m
           : "Аккаунт создаётся сразу, но включается после подтверждения куратором или администратором."
       }
       wide
-      showTiger={false}
+      showMascots={false}
     >
       <RegisterForm action={registerAction} />
     </AuthLayout>
