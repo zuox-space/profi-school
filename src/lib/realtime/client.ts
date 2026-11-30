@@ -15,17 +15,27 @@ export type RealtimeData = {
     level: string;
     pendingUsers: number;
     pendingVerification: number;
+    notifications: number;
+    support: number;
   };
   "balance.updated": { balance: number; totalEarned: number; level: string };
   "application.updated": { applicationId: string; taskId: string; status: string; studentId: string };
   "nav.counts": { pendingUsers: number; pendingVerification: number };
   "support.message": { threadId: string; userId: string; fromStaff: boolean };
+  "notifications.updated": { notifications: number; support: number };
 };
 
 export type RealtimeEvent = keyof RealtimeData;
 type Handler = (data: RealtimeData[RealtimeEvent]) => void;
 
-const EVENTS: RealtimeEvent[] = ["hello", "balance.updated", "application.updated", "nav.counts", "support.message"];
+const EVENTS: RealtimeEvent[] = [
+  "hello",
+  "balance.updated",
+  "application.updated",
+  "nav.counts",
+  "support.message",
+  "notifications.updated",
+];
 
 const listeners = new Map<RealtimeEvent, Set<Handler>>();
 let source: EventSource | null = null;

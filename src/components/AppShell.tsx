@@ -9,6 +9,7 @@ import { formatPoints } from "@/lib/points";
 import { getLevels, levelForWith } from "@/lib/levels";
 import { BalanceLive } from "@/components/realtime/BalanceLive";
 import { NavBadgeLive } from "@/components/realtime/NavBadgeLive";
+import { InboxLive } from "@/components/realtime/InboxLive";
 
 type NavItem = { href: string; label: string; icon: IconName; show: boolean; count?: number };
 type AdminItem = { href: string; label: string; icon: IconName; count?: number };
@@ -225,9 +226,7 @@ export async function AppShell({
                   aria-label={unreadNotifications > 0 ? `Уведомления: ${unreadNotifications} непрочитанных` : "Уведомления"}
                 >
                   <Icon name="bell" className="h-4 w-4" />
-                  {unreadNotifications > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" aria-hidden />
-                  )}
+                  <InboxLive kind="notifications" initial={unreadNotifications} variant="dot" />
                 </Link>
 
                 <Link href="/profile" className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-200 pl-1 pr-2 text-brand-700" aria-label="Профиль">
@@ -280,11 +279,19 @@ export async function AppShell({
             >
               <span className="relative">
                 <Icon name={item.icon} className="h-[19px] w-[19px]" />
-                {"badge" in item && (item.badge ?? 0) > 0 && (
+                {item.href === "/notifications" ? (
+                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
+                    <InboxLive kind="notifications" initial={unreadNotifications} variant="count" />
+                  </span>
+                ) : item.href === "/support" ? (
+                  <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
+                    <InboxLive kind="support" initial={unreadSupport} variant="count" />
+                  </span>
+                ) : "badge" in item && (item.badge ?? 0) > 0 ? (
                   <span className="absolute -right-1.5 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-600 px-1 pb-px text-[9px] font-bold leading-none text-white">
                     {(item.badge ?? 0) > 9 ? "9+" : item.badge}
                   </span>
-                )}
+                ) : null}
               </span>
               {item.label}
             </Link>

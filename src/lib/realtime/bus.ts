@@ -18,6 +18,8 @@ export type RealtimePayloads = {
   "application.updated": { applicationId: string; taskId: string; status: ApplicationStatus; studentId: string };
   /** Изменилось число новых заявок / откликов, ждущих проверки. */
   "nav.counts": { pendingUsers: number; pendingVerification: number };
+  /** У пользователя изменилось число непрочитанных уведомлений/сообщений поддержки. */
+  "notifications.updated": { notifications: number; support: number };
   /** Новое сообщение в чате поддержки. */
   "support.message": { threadId: string; userId: string; fromStaff: boolean };
 };

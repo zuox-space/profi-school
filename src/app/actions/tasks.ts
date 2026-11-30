@@ -14,7 +14,7 @@ import { getLevels, levelForWith } from "@/lib/levels";
 import { saveProofImage } from "@/lib/uploads";
 import { rateLimit } from "@/lib/rate-limit";
 import { AlreadyProcessedError, accrueForApplication, chargePenalty } from "@/lib/services/points";
-import { publishApplicationStatus, publishBalance, publishCounts } from "@/lib/realtime/publish";
+import { publishApplicationStatus, publishBalance, publishCounts, publishNotifications } from "@/lib/realtime/publish";
 
 /** Внутренняя ошибка: заявку уже обработал параллельный запрос. */
 class AlreadyRewardedError extends Error {}
@@ -419,8 +419,12 @@ export async function submitForReviewAction(formData: FormData) {
 
   await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "SUBMITTED", proofUrl, proofAt: new Date() } });
   await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text: "Отправил выполнение на проверку." } });
+  const reviewers = await prisma.user.findMany({
+    where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" },
+    select: { id: true },
+  });
   await prisma.notification.createMany({
-    data: (await prisma.user.findMany({ where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" }, select: { id: true } })).map((s) => ({
+    data: reviewers.map((s) => ({
       userId: s.id,
       type: "TASK_REVIEW",
       title: "Задание ждёт проверки",
@@ -428,6 +432,7 @@ export async function submitForReviewAction(formData: FormData) {
       link: `/tasks/${app.taskId}`,
     })),
   });
+  await Promise.all(reviewers.map((s) => publishNotifications(s.id)));
 
   publishApplicationStatus({ applicationId, taskId: app.taskId, status: "SUBMITTED", studentId: user.id });
   void publishCounts();

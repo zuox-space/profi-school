@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { publishSupportMessage } from "@/lib/realtime/publish";
+import { publishNotifications, publishSupportMessage } from "@/lib/realtime/publish";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { isStaff } from "@/lib/roles";
@@ -11,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 /** Уведомление сотрудникам/ученику. */
 export async function notify(userId: string, type: string, title: string, body: string, link?: string) {
   await prisma.notification.create({ data: { userId, type, title, body, link } });
+  await publishNotifications(userId);
 }
 
 export async function markNotificationsReadAction(formData: FormData) {
@@ -67,6 +68,7 @@ export async function sendSupportMessageAction(_prev: ChatState, formData: FormD
           link: `/support?thread=${thread.id}`,
         })),
       });
+      await Promise.all(staffUsers.map((s) => publishNotifications(s.id)));
     }
   }
 
@@ -83,6 +85,7 @@ export async function markSupportReadAction(formData: FormData) {
     where: { threadId, fromStaff: !isStaff(user.role), readAt: null },
     data: { readAt: new Date() },
   });
+  await publishNotifications(user.id);
   revalidatePath("/support");
   revalidatePath("/support");
 }

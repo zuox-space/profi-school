@@ -17,16 +17,22 @@ type Snapshot = {
   level: string;
   pendingUsers: number;
   pendingVerification: number;
+  notifications: number;
+  support: number;
 };
 
 async function buildSnapshot(userId: string, role: string): Promise<Snapshot> {
-  const [user, pendingUsers, pendingVerification] = await Promise.all([
+  const [user, pendingUsers, pendingVerification, notifications, support] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { balance: true, totalEarned: true, level: true },
     }),
     isAdmin(role as never) ? prisma.user.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
     canVerify(role as never) ? prisma.taskApplication.count({ where: { status: "SUBMITTED" } }) : Promise.resolve(0),
+    prisma.notification.count({ where: { userId, readAt: null } }),
+    role === "STUDENT"
+      ? prisma.supportMessage.count({ where: { readAt: null, fromStaff: true, thread: { userId } } })
+      : prisma.supportMessage.count({ where: { readAt: null, fromStaff: false } }),
   ]);
 
   return {
@@ -35,6 +41,8 @@ async function buildSnapshot(userId: string, role: string): Promise<Snapshot> {
     level: user.level || "Новичок",
     pendingUsers,
     pendingVerification,
+    notifications,
+    support,
   };
 }
 
