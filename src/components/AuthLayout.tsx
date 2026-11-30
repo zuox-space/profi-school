@@ -13,11 +13,14 @@ export function AuthLayout({
   subtitle,
   children,
   wide = false,
+  showTiger = true,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   wide?: boolean;
+  /** на странице регистрации тигр не нужен */
+  showTiger?: boolean;
 }) {
   return (
     <div className="flex min-h-screen flex-col">
@@ -52,13 +55,17 @@ export function AuthLayout({
 
       <div className="relative flex items-start justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#eef4f7_0%,#ffffff_60%)] px-4 pb-10 pt-2 sm:py-14 lg:px-5">
         {/* тигрёнок выглядывает из-за синей панели на белом фоне */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/tiger-right.png"
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute left-0 top-[34%] z-20 hidden w-[270px] max-w-none -translate-x-[12px] select-none drop-shadow-[0_12px_22px_rgba(0,20,35,0.18)] lg:block"
-        />
+        {showTiger && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/tiger-right.png"
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-[34%] z-20 hidden w-[270px] max-w-none -translate-x-[12px] select-none drop-shadow-[0_12px_22px_rgba(0,20,35,0.18)] lg:block"
+            />
+          </>
+        )}
         <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute -top-24 left-1/2 h-64 w-[min(560px,100%)] -translate-x-1/2 rounded-full bg-brand-100/60 blur-3xl" /></div>
 
         <div className={`relative mb-auto w-full lg:my-auto ${wide ? "max-w-md" : "max-w-sm"}`}>
@@ -66,13 +73,15 @@ export function AuthLayout({
 
 
           {/* на мобильном тигрёнок слева у края, в потоке — не перекрывает форму */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/tiger-right.png"
-            alt=""
-            aria-hidden
-            className="mb-3 -ml-3 w-[150px] max-w-none select-none opacity-95 lg:hidden"
-          />
+          {showTiger && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/tiger-right.png"
+              alt=""
+              aria-hidden
+              className="mb-3 -ml-3 w-[150px] max-w-none select-none opacity-95 lg:hidden"
+            />
+          )}
 
           <div className="relative rounded-2xl border border-brand-100 bg-white px-5 pb-5 pt-6 shadow-[0_24px_60px_-24px_rgba(0,61,88,0.35)] ring-1 ring-white/70 sm:px-6">
             <span className="absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-brand-200 to-transparent" />

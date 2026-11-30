@@ -48,6 +48,10 @@ export function LoginForm({ action, notice }: { action: (s: AuthState, f: FormDa
 export function RegisterForm({ action }: { action: (s: AuthState, f: FormData) => Promise<AuthState> }) {
   const [state, formAction] = useFormState(action, {});
   const [maxId, setMaxId] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  // расхождение показываем только когда во втором поле уже что-то введено
+  const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   // Внутри MAX подставляем id пользователя скрыто: сам он его не вводит,
   // привязку при необходимости правит администратор.
@@ -58,7 +62,16 @@ export function RegisterForm({ action }: { action: (s: AuthState, f: FormData) =
   }, []);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={formAction}
+      className="space-y-4"
+      onSubmit={(event) => {
+        if (password !== confirmPassword) {
+          event.preventDefault();
+          document.getElementById("confirmPassword")?.focus();
+        }
+      }}
+    >
       {maxId && <input type="hidden" name="maxId" value={maxId} />}
 
       {state.error && (
@@ -101,7 +114,44 @@ export function RegisterForm({ action }: { action: (s: AuthState, f: FormData) =
         <label className="label" htmlFor="password">
           Пароль
         </label>
-        <input id="password" name="password" type="password" autoComplete="new-password" required className="input" placeholder="не короче 6 символов" />
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={6}
+          className="input"
+          placeholder="не короче 6 символов"
+          aria-invalid={passwordMismatch || undefined}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </div>
+
+      <div>
+        <label className="label" htmlFor="confirmPassword">
+          Повторите пароль
+        </label>
+        <input
+          id="confirmPassword"
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={6}
+          className={`input ${passwordMismatch ? "border-rose-400 focus:border-rose-400 focus:ring-rose-100" : ""}`}
+          placeholder="ещё раз тот же пароль"
+          aria-invalid={passwordMismatch || undefined}
+          aria-describedby={passwordMismatch ? "passwordMismatch" : undefined}
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+        />
+        {passwordMismatch && (
+          <p id="passwordMismatch" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+            Пароли не совпадают
+          </p>
+        )}
       </div>
 
 

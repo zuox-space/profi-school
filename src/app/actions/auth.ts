@@ -43,6 +43,12 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
 
   const d = parsed.data;
 
+  // пароли должны совпадать — проверяем и на сервере, не только в браузере
+  const confirmPassword = String(formData.get("confirmPassword") || "");
+  if (confirmPassword && confirmPassword !== d.password) {
+    return { error: "Пароли не совпадают" };
+  }
+
   // Класс хранится строго в формате 10А / 5А / 8А
   if (!d.className) return { error: "Укажите класс, например 10А" };
   const className = normalizeClassName(d.className);
