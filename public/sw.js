@@ -4,7 +4,7 @@
    - статика (_next/static, иконки, шрифты) — cache-first с обновлением в фоне;
    - API и POST — не кэшируем. */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `kp-static-${VERSION}`;
 const PAGE_CACHE = `kp-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -16,6 +16,9 @@ const PRECACHE = [
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png",
+  "/icons/favicon-32.png",
+  "/logo.png",
+  "/coin.webp",
 ];
 
 self.addEventListener("install", (event) => {
