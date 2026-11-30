@@ -59,8 +59,12 @@ export function ApplicationThread({
               >
                 {!mine && (
                   <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-medium text-brand-500">
-                    {m.author.fullName}
-                    {staff && <span className="rounded bg-accent-500 px-1 text-[10px] font-semibold text-white">школа</span>}
+                    <span className="min-w-0 truncate">{m.author.fullName}</span>
+                    {staff && (
+                      <span className="shrink-0 whitespace-nowrap rounded bg-accent-500 px-1.5 py-px text-[10px] font-semibold leading-4 text-white">
+                        школа
+                      </span>
+                    )}
                   </div>
                 )}
                 <div className="whitespace-pre-line">{m.text}</div>

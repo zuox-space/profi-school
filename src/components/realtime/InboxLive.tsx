@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRealtimeEvent } from "@/components/realtime/useRealtimeEvent";
+import { knownInboxCounts } from "@/lib/realtime/client";
 
 /**
  * Индикатор непрочитанного: точка на колокольчике или цифра в нижнем меню.
@@ -19,11 +20,13 @@ export function InboxLive({
   /** dot — точка на колокольчике в хедере, count — цифра в нижнем меню */
   variant: "dot" | "count";
 }) {
-  const [value, setValue] = useState(initial);
+  // если клиент уже знает актуальное число (SSE), серверный пропс из кэша не используем
+  const [value, setValue] = useState(() => knownInboxCounts()?.[kind] ?? initial);
 
   useEffect(() => {
-    setValue(initial);
-  }, [initial]);
+    const known = knownInboxCounts();
+    setValue(known ? known[kind] : initial);
+  }, [initial, kind]);
 
   const apply = (next: number) => {
     if (next === value) return;

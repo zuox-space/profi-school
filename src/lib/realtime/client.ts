@@ -38,6 +38,24 @@ const EVENTS: RealtimeEvent[] = [
 ];
 
 const listeners = new Map<RealtimeEvent, Set<Handler>>();
+
+/**
+ * Последние известные счётчики непрочитанного. Живут в модуле, поэтому
+ * переживают клиентские переходы: иначе Next отдаёт страницу из router-cache
+ * со старым числом и точка на колокольчике «возвращается» после прочтения.
+ */
+let knownInbox: { notifications: number; support: number } | null = null;
+
+export function knownInboxCounts(): { notifications: number; support: number } | null {
+  return knownInbox;
+}
+
+function rememberInbox(data: Partial<{ notifications: number; support: number }>) {
+  knownInbox = {
+    notifications: data.notifications ?? knownInbox?.notifications ?? 0,
+    support: data.support ?? knownInbox?.support ?? 0,
+  };
+}
 let source: EventSource | null = null;
 /** сервер ответил 401/403 — переподключаться бессмысленно */
 let disabled = false;
@@ -67,14 +85,17 @@ function open(): void {
 
   for (const event of EVENTS) {
     es.addEventListener(event, (message) => {
-      const handlers = listeners.get(event);
-      if (!handlers?.size) return;
       let parsed: RealtimeData[RealtimeEvent];
       try {
         parsed = JSON.parse((message as MessageEvent<string>).data) as RealtimeData[RealtimeEvent];
       } catch {
         return;
       }
+      if (event === "hello" || event === "notifications.updated") {
+        rememberInbox(parsed as { notifications: number; support: number });
+      }
+      const handlers = listeners.get(event);
+      if (!handlers?.size) return;
       handlers.forEach((handler) => handler(parsed));
     });
   }
