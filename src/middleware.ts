@@ -56,6 +56,21 @@ async function verify(token: string, type: "access" | "refresh") {
   }
 }
 
+/** Cookie-заголовок запроса с подменёнными значениями (чтобы RSC видел свежие токены). */
+function withUpdatedCookies(req: NextRequest, updates: Record<string, string>): Headers {
+  const headers = new Headers(req.headers);
+  const parts = req.cookies.getAll().map((cookie) =>
+    cookie.name in updates ? `${cookie.name}=${updates[cookie.name]}` : `${cookie.name}=${cookie.value}`,
+  );
+
+  for (const [name, value] of Object.entries(updates)) {
+    if (!req.cookies.getAll().some((c) => c.name === name)) parts.push(`${name}=${value}`);
+  }
+
+  headers.set("cookie", parts.join("; "));
+  return headers;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -92,7 +107,9 @@ export async function middleware(req: NextRequest) {
 
   if (pathname === "/api/auth/refresh") return NextResponse.next();
 
-  if (!PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  // страницы под сессией + SSE-канал (ему тоже нужен свежий access)
+  const guarded = pathname === "/api/events" || PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  if (!guarded) {
     return NextResponse.next();
   }
 
@@ -110,7 +127,11 @@ export async function middleware(req: NextRequest) {
         sign({ sub: session.sub, role: session.role, type: "refresh" }, REFRESH_TTL),
       ]);
 
-      const response = NextResponse.next();
+      // Ключевая деталь: обновлённые токены нужно подставить в запрос,
+      // иначе серверный рендер этой же страницы прочитает СТАРЫЙ истёкший access
+      // и выкинет пользователя на /login, хотя refresh уже сработал.
+      const headers = withUpdatedCookies(req, { kp_session: newAccess, kp_refresh: newRefresh });
+      const response = NextResponse.next({ request: { headers } });
       const opts = {
         httpOnly: true,
         sameSite: "lax" as const,
@@ -131,6 +152,6 @@ export async function middleware(req: NextRequest) {
 export const config = {
   matcher: [
     // все страницы, кроме статики и служебных API — чтобы вычищать ?ok=/?error= везде
-    "/((?!_next/static|_next/image|icons|uploads|characters|api/proofs|api/files|api/events|favicon).*)",
+    "/((?!_next/static|_next/image|icons|uploads|characters|api/proofs|api/files|favicon).*)",
   ],
 };
