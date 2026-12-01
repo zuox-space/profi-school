@@ -351,7 +351,7 @@ export default async function TaskPage({
           }))}
         />
       )}
-      <PageRealtime events={["application.updated"]} />
+      <PageRealtime events={["application.updated", "application.message"]} />
     </AppShell>
   );
 }

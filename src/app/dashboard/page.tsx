@@ -39,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
       prisma.task.count({ where: { status: "OPEN" } }),
       isStudent
         ? prisma.taskApplication.findMany({
-            where: { studentId: user.id, status: { in: ["PENDING", "APPROVED", "COMPLETED"] } },
+            where: { studentId: user.id, status: { in: ["PENDING", "APPROVED", "SUBMITTED", "COMPLETED"] } },
             include: { task: { include: { category: true } } },
             orderBy: { createdAt: "desc" },
             take: 5,
@@ -62,7 +62,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   const progress = levelProgressWith(user.totalEarned, levels);
   const levelIndex = levels.findIndex((l) => l.name === progress.level.name);
   // задачи, на которые ученика назначили и которые ещё нужно выполнить
-  const todoTasks = myApplications.filter((a) => a.status === "APPROVED");
+  // «на проверке» тоже остаётся в списке: ученик видит, что задание уже отправлено
+  const todoTasks = myApplications.filter((a) => a.status === "APPROVED" || a.status === "SUBMITTED");
 
   const levelCharacters = await getLevelCharacters();
   const configuredHero = await characterForUser(progress.level.id, user.className);
@@ -195,8 +196,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                           {formatDate(a.task.eventDate)} · {formatPoints(a.task.points)} КП
                         </div>
                       </div>
-                      <span className={`badge shrink-0 ${a.task.needsApproval ? "badge-green" : "badge-blue"}`}>
-                        {a.task.needsApproval ? "вы назначены" : "вы взяли"}
+                      <span className={`badge shrink-0 ${a.status === "SUBMITTED" ? "badge-amber" : a.task.needsApproval ? "badge-green" : "badge-blue"}`}>
+                        {a.status === "SUBMITTED" ? "на проверке" : a.task.needsApproval ? "вы назначены" : "вы взяли"}
                       </span>
                     </Link>
                   ))}

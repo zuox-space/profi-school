@@ -22,6 +22,7 @@ export type RealtimeData = {
   "application.updated": { applicationId: string; taskId: string; status: string; studentId: string };
   "nav.counts": { pendingUsers: number; pendingVerification: number };
   "support.message": { threadId: string; userId: string; fromStaff: boolean };
+  "application.message": { applicationId: string; taskId: string; studentId: string; fromStaff: boolean };
   "notifications.updated": { notifications: number; support: number };
 };
 
@@ -34,6 +35,7 @@ const EVENTS: RealtimeEvent[] = [
   "application.updated",
   "nav.counts",
   "support.message",
+  "application.message",
   "notifications.updated",
 ];
 

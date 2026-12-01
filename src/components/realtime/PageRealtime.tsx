@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { subscribe, type RealtimeEvent } from "@/lib/realtime/client";
 
-type EventName = Extract<RealtimeEvent, "application.updated" | "support.message" | "nav.counts">;
+type EventName = Extract<RealtimeEvent, "application.updated" | "application.message" | "support.message" | "nav.counts">;
 
 /**
  * Обновляет серверную часть страницы, когда приходит событие (замена polling).

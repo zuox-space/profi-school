@@ -34,3 +34,25 @@ export async function notifySupport(userId: string, title: string, body: string,
 
   await publishNotifications(userId);
 }
+
+/**
+ * Уведомление о новом сообщении в переписке по заданию. Одно на отклик:
+ * пока прежнее непрочитанное не открыли, новое сообщение обновляет его.
+ */
+export async function notifyTaskChat(userId: string, body: string, link: string): Promise<void> {
+  const existing = await prisma.notification.findFirst({
+    where: { userId, type: "TASK_MESSAGE", readAt: null, link },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.notification.update({ where: { id: existing.id }, data: { body, createdAt: new Date() } });
+  } else {
+    await prisma.notification.create({
+      data: { userId, type: "TASK_MESSAGE", title: "Новое сообщение по заданию", body, link },
+    });
+  }
+
+  await publishNotifications(userId);
+}

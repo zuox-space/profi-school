@@ -5,6 +5,7 @@ import { requireAnyRole } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
 import { ApplicationThread } from "@/components/ApplicationThread";
+import { PageRealtime } from "@/components/realtime/PageRealtime";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { formatClassName } from "@/lib/classes";
@@ -211,6 +212,7 @@ export default async function ApplicationPage({ params }: { params: { id: string
           </section>
         </div>
       </div>
+      <PageRealtime events={["application.message", "application.updated"]} />
     </AppShell>
   );
 }

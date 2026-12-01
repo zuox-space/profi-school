@@ -14,7 +14,8 @@ import { getLevels, levelForWith } from "@/lib/levels";
 import { saveProofImage } from "@/lib/uploads";
 import { rateLimit } from "@/lib/rate-limit";
 import { AlreadyProcessedError, accrueForApplication, chargePenalty } from "@/lib/services/points";
-import { publishApplicationStatus, publishBalance, publishCounts, publishNotifications } from "@/lib/realtime/publish";
+import { publishApplicationMessage, publishApplicationStatus, publishBalance, publishCounts, publishNotifications } from "@/lib/realtime/publish";
+import { notifyTaskChat } from "@/lib/notifications/notify";
 
 /** Внутренняя ошибка: заявку уже обработал параллельный запрос. */
 class AlreadyRewardedError extends Error {}
@@ -330,6 +331,28 @@ export async function sendMessageAction(_prev: ChatState, formData: FormData): P
   }
 
   await prisma.taskMessage.create({ data: { applicationId, authorId: user.id, text } });
+
+  // живое обновление чата у обеих сторон
+  publishApplicationMessage({
+    applicationId,
+    taskId: app.taskId,
+    studentId: app.studentId,
+    fromStaff: isManager && !isOwner,
+  });
+
+  // уведомление получателю — одно на переписку по заданию, а не на каждое сообщение
+  const link = `/applications/${applicationId}`;
+  const preview = `${user.fullName}: ${text.slice(0, 120)}`;
+  if (isOwner) {
+    const staffUsers = await prisma.user.findMany({
+      where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" },
+      select: { id: true },
+    });
+    await Promise.all(staffUsers.map((staff) => notifyTaskChat(staff.id, preview, link)));
+  } else {
+    await notifyTaskChat(app.studentId, preview, link);
+  }
+
   revalidatePath(`/tasks/${app.taskId}`);
   revalidatePath(`/applications/${applicationId}`);
   return { ok: true };

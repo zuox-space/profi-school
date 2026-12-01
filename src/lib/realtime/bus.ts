@@ -22,6 +22,8 @@ export type RealtimePayloads = {
   "notifications.updated": { notifications: number; support: number };
   /** Новое сообщение в чате поддержки. */
   "support.message": { threadId: string; userId: string; fromStaff: boolean };
+  /** Новое сообщение в переписке по заданию. */
+  "application.message": { applicationId: string; taskId: string; studentId: string; fromStaff: boolean };
 };
 
 export type RealtimeEventName = keyof RealtimePayloads;

@@ -53,6 +53,19 @@ export function publishSupportMessage(params: { threadId: string; userId: string
   );
 }
 
+export function publishApplicationMessage(params: {
+  applicationId: string;
+  taskId: string;
+  studentId: string;
+  fromStaff: boolean;
+}): void {
+  publish(
+    "application.message",
+    params,
+    params.fromStaff ? { userIds: [params.studentId] } : { staff: true },
+  );
+}
+
 /** Непрочитанные уведомления и сообщения поддержки конкретного пользователя. */
 export async function publishNotifications(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
