@@ -39,7 +39,7 @@ export function ApplicationThread({
         {application.messages.length > 0 && <span>{application.messages.length} сообщ.</span>}
       </div>
 
-      <ChatScroll className="scroll-slim flex max-h-[280px] flex-col gap-2 overflow-y-auto rounded-xl border border-brand-100 bg-brand-50/40 p-2.5">
+      <ChatScroll className="scroll-slim flex max-h-[46dvh] flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border border-brand-100 bg-brand-50/40 p-2.5 lg:max-h-[280px]">
         {application.messages.length === 0 && (
           <div className="py-3 text-center text-xs text-brand-400">Сообщений пока нет — напишите первым.</div>
         )}

@@ -24,18 +24,26 @@ export function ChatForm({
   hidden,
   children,
   compact = false,
+  sticky = false,
 }: {
   action: (prev: ChatState, formData: FormData) => Promise<ChatState>;
   placeholder?: string;
   hidden?: Record<string, string>;
   children?: ReactNode;
   compact?: boolean;
+  /** на телефоне поле ввода остаётся над нижним меню, а не уезжает со страницей */
+  sticky?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement | null>(null);
   const [state, formAction] = useFormState(action, {});
 
   return (
-    <div className={compact ? "" : "border-t border-brand-50 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] lg:pb-2.5"}>
+    <div
+      className={
+        (compact ? "" : "border-t border-brand-50 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] lg:pb-2.5") +
+        (sticky ? " max-lg:sticky max-lg:bottom-[calc(52px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:rounded-t-xl max-lg:shadow-[0_-8px_20px_-16px_rgba(0,61,88,0.35)]" : "")
+      }
+    >
       <form
         ref={formRef}
         action={formAction}
