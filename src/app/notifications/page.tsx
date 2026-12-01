@@ -14,6 +14,48 @@ const TITLE: Record<string, string> = {
   SUPPORT: "Ответ поддержки",
 };
 
+type NotificationRow = {
+  key: string;
+  id: string;
+  type: string;
+  title: string | null;
+  body: string;
+  link: string | null;
+  createdAt: Date;
+  readAt: Date | null;
+  count: number;
+};
+
+/** Уведомления поддержки из одного диалога показываем одной строкой. */
+function groupNotifications(
+  items: { id: string; type: string; title: string | null; body: string; link: string | null; createdAt: Date; readAt: Date | null }[],
+): NotificationRow[] {
+  const rows: NotificationRow[] = [];
+  const byThread = new Map<string, NotificationRow>();
+
+  for (const n of items) {
+    if (n.type !== "SUPPORT" || !n.link) {
+      rows.push({ key: n.id, id: n.id, type: n.type, title: n.title, body: n.body, link: n.link, createdAt: n.createdAt, readAt: n.readAt, count: 1 });
+      continue;
+    }
+
+    const threadKey = n.link;
+    const existing = byThread.get(threadKey);
+    if (existing) {
+      // items уже отсортированы по убыванию даты — первое сообщение самое свежее
+      existing.count += 1;
+      if (!n.readAt && existing.readAt) existing.readAt = null;
+      continue;
+    }
+
+    const row: NotificationRow = { key: threadKey, id: n.id, type: n.type, title: n.title, body: n.body, link: n.link, createdAt: n.createdAt, readAt: n.readAt, count: 1 };
+    byThread.set(threadKey, row);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
 export default async function NotificationsPage() {
   const user = await requireUser();
 
@@ -26,6 +68,10 @@ export default async function NotificationsPage() {
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
   ]);
 
+  const rows = groupNotifications(items);
+  // считаем непрочитанные по строкам, а не по записям: чат — это одно уведомление
+  const unreadRows = rows.filter((r) => !r.readAt).length;
+
   return (
     <AppShell user={user} active="/notifications">
       {/* отметка о прочтении ставится после монтирования, а не в рендере:
@@ -34,20 +80,25 @@ export default async function NotificationsPage() {
       <PageHeader
         title="Уведомления"
         subtitle={
-          unread > 0
-            ? `Новых: ${unread}. Отмечены прочитанными.`
+          unreadRows > 0
+            ? `Новых: ${unreadRows}. Отмечены прочитанными.`
             : "Все уведомления прочитаны."
         }
       />
 
       <div className="card divide-y divide-brand-50">
-        {items.length === 0 && <div className="px-4 py-6 text-[13px] text-brand-400">Здесь пока пусто.</div>}
-        {items.map((n) => (
+        {rows.length === 0 && <div className="px-4 py-6 text-[13px] text-brand-400">Здесь пока пусто.</div>}
+        {rows.map((n) => (
           <div key={n.id} className="flex flex-wrap items-start gap-2.5 px-3.5 py-2.5">
             <span className="text-base leading-5">{n.type === "SUPPORT" ? "💬" : n.type === "TASK_ASSIGNED" ? "✅" : "🔔"}</span>
             <div className="min-w-0 flex-1">
-              <div className={`text-[13px] ${n.readAt ? "text-brand-600" : "font-semibold text-brand-900"}`}>
-                {n.title || TITLE[n.type] || "Уведомление"}
+              <div className={`flex flex-wrap items-center gap-1.5 text-[13px] ${n.readAt ? "text-brand-600" : "font-semibold text-brand-900"}`}>
+                <span>{n.title || TITLE[n.type] || "Уведомление"}</span>
+                {n.count > 1 && (
+                  <span className="rounded-full bg-brand-100 px-1.5 text-[10.5px] font-semibold leading-4 text-brand-700">
+                    {n.count} сообщ.
+                  </span>
+                )}
               </div>
               <div className="line-clamp-2 text-[12px] leading-snug text-brand-500">{n.body}</div>
               <div className="text-[11px] text-brand-400">{formatDateTime(n.createdAt)}</div>

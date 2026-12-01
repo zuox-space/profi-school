@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { publishNotifications, publishSupportMessage } from "@/lib/realtime/publish";
-import { notify } from "@/lib/notifications/notify";
+import { notifySupport } from "@/lib/notifications/notify";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { isStaff } from "@/lib/roles";
@@ -62,24 +62,18 @@ export async function sendSupportMessageAction(_prev: ChatState, formData: FormD
   await prisma.supportThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
 
   if (staff) {
-    await notify(thread.userId, "SUPPORT", "Ответ поддержки", text.slice(0, 140), `/support?thread=${thread.id}`);
+    await notifySupport(thread.userId, "Ответ поддержки", text.slice(0, 140), `/support?thread=${thread.id}`);
   } else {
     const staffUsers = await prisma.user.findMany({
       where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" },
       select: { id: true },
     });
-    if (staffUsers.length > 0) {
-      await prisma.notification.createMany({
-        data: staffUsers.map((s) => ({
-          userId: s.id,
-          type: "SUPPORT",
-          title: "Новое сообщение в поддержку",
-          body: `${user.fullName}: ${text.slice(0, 120)}`,
-          link: `/support?thread=${thread.id}`,
-        })),
-      });
-      await Promise.all(staffUsers.map((s) => publishNotifications(s.id)));
-    }
+    // каждому сотруднику — одно уведомление на диалог, а не на каждое сообщение
+    await Promise.all(
+      staffUsers.map((s) =>
+        notifySupport(s.id, "Новое сообщение в поддержку", `${user.fullName}: ${text.slice(0, 120)}`, `/support?thread=${thread.id}`),
+      ),
+    );
   }
 
   publishSupportMessage({ threadId: thread.id, userId: thread.userId, fromStaff: staff });
