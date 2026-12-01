@@ -15,7 +15,7 @@ import { ApplicationThread } from "@/components/ApplicationThread";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { formatDate, formatDateTime, formatPoints } from "@/lib/points";
 import { canManageTasks, ROLE_LABEL } from "@/lib/roles";
-import { APPLICATION_STATUS_HINT, APPLICATION_STATUS_LABEL, applicationTone, freeSlots, STAFF_APPLICATION_LABEL, TASK_STATUS_LABEL } from "@/lib/tasks";
+import { APPLICATION_STATUS_HINT, APPLICATION_STATUS_LABEL, applicationTone, freeSlots, TASK_STATUS_LABEL } from "@/lib/tasks";
 import {
   cancelTaskAction,
   respondAction,
@@ -85,28 +85,6 @@ export default async function TaskPage({
   const approved = task.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
   const pending = task.applications.filter((a) => a.status === "PENDING").length;
   const free = freeSlots(task.slots, approved + pending);
-
-  // второй рейтинг (надёжность) для откликнувшихся — чтобы куратор видел, кому доверять
-  const reviewerIds = task.applications.map((a) => a.studentId);
-  const reliabilityRows = reviewerIds.length
-    ? await prisma.taskApplication.groupBy({
-        by: ["studentId", "status"],
-        where: { studentId: { in: reviewerIds }, status: { in: ["COMPLETED", "NO_SHOW"] } },
-        _count: { _all: true },
-      })
-    : [];
-  const reliability = new Map<string, { done: number; failed: number; score: number }>();
-  for (const id of reviewerIds) reliability.set(id, { done: 0, failed: 0, score: 100 });
-  for (const row of reliabilityRows) {
-    const entry = reliability.get(row.studentId) ?? { done: 0, failed: 0, score: 100 };
-    if (row.status === "COMPLETED") entry.done += row._count._all;
-    if (row.status === "NO_SHOW") entry.failed += row._count._all;
-    reliability.set(row.studentId, entry);
-  }
-  for (const [id, e] of reliability) {
-    const total = e.done + e.failed;
-    e.score = total === 0 ? 100 : Math.round((e.done / total) * 100);
-  }
 
   const okMessages: Record<string, string> = {
     created: "Задание опубликовано — ученики уже видят его в списке.",
@@ -330,55 +308,6 @@ export default async function TaskPage({
           )}
           {isManager && (
             <>
-              <div className="card">
-                <div className="flex items-center justify-between border-b border-brand-50 px-5 py-4">
-                  <div className="font-semibold text-brand-900">Отклики учеников</div>
-                  <span className="badge badge-amber">ждут: {pending}</span>
-                </div>
-                <div className="divide-y divide-brand-50">
-                  {task.applications.length === 0 && (
-                    <div className="px-5 py-6 text-sm text-brand-400">Пока никто не откликнулся.</div>
-                  )}
-                  {task.applications.map((a) => (
-                    <div key={a.id} id={`app-${a.id}`} className="px-5 py-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-brand-900">{a.student.fullName}</div>
-                          <div className="text-xs text-brand-400">
-                            {a.student.className || "—"} · {formatDateTime(a.createdAt)}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {(() => {
-                            const rel = reliability.get(a.studentId);
-                            if (!rel) return null;
-                            const tone = rel.score >= 80 ? "badge-green" : rel.score >= 50 ? "badge-amber" : "badge-red";
-                            return (
-                              <span className={`badge ${tone}`} title={`Выполнено: ${rel.done}, не выполнено: ${rel.failed}`}>
-                                надёжность {rel.score}%
-                              </span>
-                            );
-                          })()}
-                          <span className={`badge ${applicationTone(a.status)}`}>{STAFF_APPLICATION_LABEL[a.status]}</span>
-                        </div>
-                      </div>
-
-                      {a.message && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-700">{a.message}</p>}
-
-
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <Link
-                          href={`/applications/${a.id}`}
-                          className="btn btn-ghost px-3 py-1.5 text-[12px]"
-                        >
-                          Открыть отклик и чат
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               <div className="card card-pad">
                 <div className="text-sm font-semibold text-brand-900">Действия с заданием</div>
                 <p className="mt-1 text-xs text-brand-400">

@@ -239,7 +239,7 @@ test("кросс-роль: ученик и куратор не попадают 
   await admin.close();
 });
 
-test("карточка задания у сотрудника: отклики — ссылки на страницу разбора", async () => {
+test("таблица активности у сотрудника: строки ведут на страницу разбора", async () => {
   const task = await makeTask({ points: 80 });
   const application = await prisma.taskApplication.create({
     data: { taskId: task.id, studentId: seededStudent.id, status: "SUBMITTED", proofUrl: "/uploads/demo.png" },
@@ -248,9 +248,11 @@ test("карточка задания у сотрудника: отклики �
   const c = await loginAs(browser, "curator");
   await visit(c.page, `/tasks/${task.id}`);
   const ui = await c.page.evaluate(() => ({
-    link: [...document.querySelectorAll("a[href^='/applications/']")].some((a) => /Открыть отклик/i.test(a.innerText)),
+    link: [...document.querySelectorAll("a[href^='/applications/']")].length > 0,
+    table: document.body.innerText.includes("Активность по заданию"),
     accrue: [...document.querySelectorAll("button")].some((b) => /Засчитать/i.test(b.innerText)),
   }));
+  assert.equal(ui.table, true, "есть таблица активности по заданию");
   assert.equal(ui.link, true, "есть ссылка на страницу отклика");
   assert.equal(ui.accrue, false, "в карточке задания нет кнопки зачёта");
 
