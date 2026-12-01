@@ -128,6 +128,11 @@ export async function createTaskAction(formData: FormData) {
 export async function updateTaskAction(formData: FormData) {
   await manager();
   const taskId = String(formData.get("taskId") || "");
+
+  // отменённое задание не редактируем: оно уже закрыто и отклонено для учеников
+  const existing = await prisma.task.findUnique({ where: { id: taskId }, select: { status: true } });
+  if (!existing) flashRedirect(`/tasks`, "error", "not-found");
+  if (existing.status === "CANCELLED") flashRedirect(`/tasks/${taskId}`, "error", "task-cancelled");
   const title = String(formData.get("title") || "").trim();
   const description = String(formData.get("description") || "").trim();
   const linksRaw = String(formData.get("linksJson") || "").trim();
@@ -266,7 +271,10 @@ export async function withdrawAction(formData: FormData) {
   const app = await prisma.taskApplication.findUnique({ where: { id: applicationId } });
   if (!app || app.studentId !== user.id || app.status !== "PENDING") flashRedirect(`/tasks`, "error", "cannot-withdraw");
 
-  await prisma.taskApplication.update({ where: { id: applicationId }, data: { status: "WITHDRAWN" } });
+  await prisma.taskApplication.update({
+    where: { id: applicationId },
+    data: { status: "WITHDRAWN", decidedAt: new Date(), decidedById: user.id },
+  });
   publishApplicationStatus({ applicationId, taskId: app.taskId, status: "WITHDRAWN", studentId: app.studentId });
   revalidatePath(`/tasks/${app.taskId}`);
   flashRedirect(`/tasks/${app.taskId}`, "ok", "withdrawn");
@@ -572,7 +580,12 @@ export async function cancelTaskAction(formData: FormData) {
     prisma.task.update({ where: { id: taskId }, data: { status: "CANCELLED" } }),
     prisma.taskApplication.updateMany({
       where: { taskId, status: "PENDING" },
-      data: { status: "REJECTED", note: "Задание отменено администратором" },
+      data: {
+        status: "REJECTED",
+        note: "Задание отменено администратором",
+        decidedAt: new Date(),
+        decidedById: user.id,
+      },
     }),
     prisma.auditLog.create({
       data: { actorId: user.id, action: "TASK_CANCELLED", entity: "Task", entityId: taskId },

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { PageRealtime } from "@/components/realtime/PageRealtime";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { TaskActivityTable, type ActivityRow } from "@/components/TaskActivityTable";
 import { Alert } from "@/components/ui";
 import { Coin, Icon } from "@/components/Icon";
 import { ChatForm } from "@/components/ChatForm";
@@ -54,8 +55,13 @@ export default async function TaskPage({
           status: true,
           note: true,
           proofUrl: true,
+          proofAt: true,
           createdAt: true,
+          decidedAt: true,
           completedAt: true,
+          penalty: true,
+          penaltyAt: true,
+          classSnapshot: true,
           message: true,
           student: { select: { id: true, fullName: true, className: true, nickname: true, level: true, totalEarned: true } },
           messages: {
@@ -379,12 +385,18 @@ export default async function TaskPage({
                   Правка меняет описание, дату и сумму начисления. Отмена закроет задание и отклонит необработанные
                   отклики — уже начисленные КП не отзываются.
                 </p>
-                <Link
-                  href={`/tasks/${task.id}/edit`}
-                  className="btn btn-ghost mt-3 w-full py-2 text-[13px]"
-                >
-                  Редактировать задание
-                </Link>
+                {task.status === "CANCELLED" ? (
+                  <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[12px] leading-snug text-rose-700">
+                    Задание отменено — редактирование и повторная отмена недоступны.
+                  </div>
+                ) : (
+                  <Link
+                    href={`/tasks/${task.id}/edit`}
+                    className="btn btn-ghost mt-3 w-full py-2 text-[13px]"
+                  >
+                    Редактировать задание
+                  </Link>
+                )}
                 {task.status !== "CANCELLED" && (
                   <form action={cancelTaskAction} className="mt-2">
                     <input type="hidden" name="taskId" value={task.id} />
@@ -396,6 +408,20 @@ export default async function TaskPage({
           )}
         </div>
       </div>
+      {isManager && (
+        <TaskActivityTable
+          rows={task.applications.map((a): ActivityRow => ({
+            id: a.id,
+            name: a.student.fullName,
+            className: a.classSnapshot || a.student.className || null,
+            status: a.status,
+            appliedAt: a.createdAt.toISOString(),
+            decidedAt: a.decidedAt ? a.decidedAt.toISOString() : null,
+            completedAt: a.completedAt ? a.completedAt.toISOString() : null,
+            failedAt: a.penaltyAt ? a.penaltyAt.toISOString() : null,
+          }))}
+        />
+      )}
       <PageRealtime events={["application.updated"]} />
     </AppShell>
   );

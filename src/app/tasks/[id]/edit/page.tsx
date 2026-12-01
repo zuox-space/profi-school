@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -22,6 +22,8 @@ export default async function EditTaskPage({
 
   const task = await prisma.task.findUnique({ where: { id: params.id } });
   if (!task) notFound();
+  // отменённое задание не редактируем даже по прямой ссылке
+  if (task.status === "CANCELLED") redirect(`/tasks/${task.id}`);
 
   return (
     <AppShell user={user} active="/tasks">
