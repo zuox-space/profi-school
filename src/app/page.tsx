@@ -31,7 +31,7 @@ export default async function LandingPage() {
       <section className="hero-wrap relative">
       <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-900 text-white">
         <div className="hero-grid absolute inset-0 opacity-60" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-5 py-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] lg:py-14">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-5 py-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] lg:py-14 2xl:max-w-[1520px] 3xl:max-w-[1960px]">
           <div>
             <span className="badge bg-white/15 text-white">Задания · курпоинты · награды</span>
             <h1 className="mt-4 text-3xl font-bold leading-[1.15] tracking-tight sm:text-4xl">
@@ -113,7 +113,7 @@ export default async function LandingPage() {
       />
     </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-10">
+      <section className="mx-auto max-w-6xl px-5 py-10 2xl:max-w-[1520px] 3xl:max-w-[1960px]">
         <h2 className="text-xl font-bold text-brand-900 sm:text-2xl">Как это работает</h2>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {steps.map((s, i) => (
@@ -133,7 +133,7 @@ export default async function LandingPage() {
 
       
       <section className="border-y border-brand-100 bg-mist">
-        <div className="mx-auto max-w-6xl px-5 py-10">
+        <div className="mx-auto max-w-6xl px-5 py-10 2xl:max-w-[1520px] 3xl:max-w-[1960px]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-brand-900 sm:text-2xl">Что можно получить за КП</h2>
@@ -157,7 +157,7 @@ export default async function LandingPage() {
       </section>
 
       <footer className="border-t border-brand-100 py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 text-sm text-brand-400">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 text-sm text-brand-400 2xl:max-w-[1520px] 3xl:max-w-[1960px]">
           <span>© 2026 ГБОУ Школа № 1298 · «Школьные дела»</span>
         </div>
       </footer>

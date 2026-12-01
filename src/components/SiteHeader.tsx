@@ -9,7 +9,7 @@ import { BrandMark } from "@/components/Logo";
 export function SiteHeader({
   children,
   href = "/",
-  maxWidth = "max-w-6xl",
+  maxWidth = "w-full",
 }: {
   children?: ReactNode;
   href?: string;
