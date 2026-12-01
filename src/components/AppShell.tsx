@@ -173,22 +173,18 @@ export async function AppShell({
                 </div>
               </div>
             </div>
-            <div className="mt-2 flex items-center justify-between rounded-lg bg-brand-900/40 px-2 py-1.5">
-              {user.role === "STUDENT" ? (
-                <>
-                  <div className="flex items-center gap-1 rounded-lg bg-white px-1.5 py-0.5">
-                    <Coin size={22} label={false} />
-                    <BalanceLive initial={user.balance} className="whitespace-nowrap text-[13px] font-bold leading-none text-brand-800" />
-                    <span className="text-[9px] font-bold uppercase leading-none text-brand-500">КП</span>
-                  </div>
-                  <span className="text-xs text-brand-200">
-                    {level.icon} {level.name}
-                  </span>
-                </>
-              ) : (
-                <span className="text-xs font-medium text-brand-200">{ROLE_LABEL[user.role]}</span>
-              )}
-            </div>
+            {user.role === "STUDENT" && (
+              <div className="mt-2 flex items-center justify-between rounded-lg bg-brand-900/40 px-2 py-1.5">
+                <div className="flex items-center gap-1 rounded-lg bg-white px-1.5 py-0.5">
+                  <Coin size={22} label={false} />
+                  <BalanceLive initial={user.balance} className="whitespace-nowrap text-[13px] font-bold leading-none text-brand-800" />
+                  <span className="text-[9px] font-bold uppercase leading-none text-brand-500">КП</span>
+                </div>
+                <span className="text-xs text-brand-200">
+                  {level.icon} {level.name}
+                </span>
+              </div>
+            )}
             <form action={logoutAction} className="mt-1">
               <button className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-brand-200 transition hover:bg-white/10 hover:text-white">
                 <Icon name="logout" className="h-3.5 w-3.5" />
