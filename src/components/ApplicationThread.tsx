@@ -33,7 +33,7 @@ export function ApplicationThread({
   title?: string;
 }) {
   return (
-    <div className={compact ? "mt-3" : "mt-4"}>
+    <div id="chat" className={`scroll-mt-24 ${compact ? "mt-3" : "mt-4"}`}>
       <div className="mb-1.5 flex items-center justify-between text-xs text-brand-400">
         <span className="font-semibold uppercase tracking-wide">{title}</span>
         {application.messages.length > 0 && <span>{application.messages.length} сообщ.</span>}

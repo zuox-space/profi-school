@@ -341,16 +341,18 @@ export async function sendMessageAction(_prev: ChatState, formData: FormData): P
   });
 
   // уведомление получателю — одно на переписку по заданию, а не на каждое сообщение
-  const link = `/applications/${applicationId}`;
+  // ученику — страница задания с чатом, сотруднику — страница отклика с чатом
+  const studentLink = `/tasks/${app.taskId}#chat`;
+  const staffLink = `/applications/${applicationId}#chat`;
   const preview = `${user.fullName}: ${text.slice(0, 120)}`;
   if (isOwner) {
     const staffUsers = await prisma.user.findMany({
       where: { role: { in: ["CURATOR", "ADMIN"] }, status: "ACTIVE" },
       select: { id: true },
     });
-    await Promise.all(staffUsers.map((staff) => notifyTaskChat(staff.id, preview, link)));
+    await Promise.all(staffUsers.map((staff) => notifyTaskChat(staff.id, preview, staffLink)));
   } else {
-    await notifyTaskChat(app.studentId, preview, link);
+    await notifyTaskChat(app.studentId, preview, studentLink);
   }
 
   revalidatePath(`/tasks/${app.taskId}`);
