@@ -8,12 +8,30 @@ import { prisma } from "@/lib/db";
  * чтобы цифры в трёх местах не разъезжались.
  */
 export async function unreadCounts(user: { id: string; role: Role }): Promise<{ notifications: number; support: number }> {
-  const [notifications, support] = await Promise.all([
-    prisma.notification.count({ where: { userId: user.id, readAt: null } }),
+  const [rows, support] = await Promise.all([
+    // считаем как в списке уведомлений: чат поддержки — одна строка,
+    // даже если в базе накопилось несколько записей по нему
+    prisma.notification.findMany({
+      where: { userId: user.id, readAt: null },
+      select: { id: true, type: true, link: true },
+    }),
     user.role === "STUDENT"
       ? prisma.supportMessage.count({ where: { readAt: null, fromStaff: true, thread: { userId: user.id } } })
       : prisma.supportMessage.count({ where: { readAt: null, fromStaff: false } }),
   ]);
+
+  const seenSupportChats = new Set<string>();
+  let notifications = 0;
+  for (const row of rows) {
+    if (row.type !== "SUPPORT") {
+      notifications += 1;
+      continue;
+    }
+    const key = row.link?.match(/[?&]thread=([^&]+)/)?.[1] ?? "support";
+    if (seenSupportChats.has(key)) continue;
+    seenSupportChats.add(key);
+    notifications += 1;
+  }
 
   return { notifications, support };
 }
