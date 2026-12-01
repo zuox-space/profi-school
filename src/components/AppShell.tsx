@@ -66,7 +66,7 @@ export async function AppShell({
             <BrandMark light />
           </Link>
 
-          <nav className="scroll-hidden nav-fade flex flex-1 flex-col gap-0.5 overflow-y-auto">
+          <nav className="scroll-hidden nav-fade flex flex-1 flex-col gap-0.5 overflow-y-auto pt-2">
             <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-300">Основное</div>
             {items.map((item) => (
               <Link key={item.href} href={item.href} className={`nav-link ${active === item.href ? "nav-link-active" : ""}`}>
@@ -186,7 +186,7 @@ export async function AppShell({
                   </span>
                 </>
               ) : (
-                <span className="text-xs font-medium text-brand-200">{ROLE_LABEL[user.role]} · доступ по роли</span>
+                <span className="text-xs font-medium text-brand-200">{ROLE_LABEL[user.role]}</span>
               )}
             </div>
             <form action={logoutAction} className="mt-1">

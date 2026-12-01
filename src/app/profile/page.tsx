@@ -90,7 +90,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ok
           <section className="card overflow-hidden">
             <div className="border-b border-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-900">Быстрый доступ</div>
             <div className="divide-y divide-brand-50">
-              {LINKS.map((l) => (
+              {LINKS.filter((l) => isStudent || (l.href !== "/history" && l.href !== "/my-awards")).map((l) => (
                 <Link key={l.href} href={l.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-brand-50/60">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
                     <Icon name={l.icon} className="h-4 w-4" />
