@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
  * чтобы цифры в трёх местах не разъезжались.
  */
 export async function unreadCounts(user: { id: string; role: Role }): Promise<{ notifications: number; support: number }> {
-  const [rows, support] = await Promise.all([
+  const [rows, support, latestThread] = await Promise.all([
     // считаем как в списке уведомлений: чат поддержки — одна строка,
     // даже если в базе накопилось несколько записей по нему
     prisma.notification.findMany({
@@ -18,6 +18,7 @@ export async function unreadCounts(user: { id: string; role: Role }): Promise<{ 
     user.role === "STUDENT"
       ? prisma.supportMessage.count({ where: { readAt: null, fromStaff: true, thread: { userId: user.id } } })
       : prisma.supportMessage.count({ where: { readAt: null, fromStaff: false } }),
+    prisma.supportThread.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, select: { id: true } }),
   ]);
 
   const seenSupportChats = new Set<string>();
@@ -27,7 +28,8 @@ export async function unreadCounts(user: { id: string; role: Role }): Promise<{ 
       notifications += 1;
       continue;
     }
-    const key = row.link?.match(/[?&]thread=([^&]+)/)?.[1] ?? "support";
+    // старые уведомления без ?thread= ведут в тот же диалог — считаем их вместе
+    const key = row.link?.match(/[?&]thread=([^&]+)/)?.[1] ?? latestThread?.id ?? "support";
     if (seenSupportChats.has(key)) continue;
     seenSupportChats.add(key);
     notifications += 1;
