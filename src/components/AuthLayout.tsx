@@ -34,8 +34,8 @@ export function AuthLayout({
         <div className="hero-grid absolute inset-0 opacity-60" />
         
         <div className="relative">
-          <h2 className="max-w-md text-2xl font-bold leading-tight">
-            Школьный обменник добрых дел на токены
+          <h2 className="max-w-lg text-3xl font-bold leading-[1.15] tracking-tight sm:text-[34px]">
+            Школьный обменник добрых дел на <span className="uppercase text-accent-300">курпоинты</span>
           </h2>
           <ul className="mt-6 max-w-md space-y-3 text-sm leading-relaxed text-brand-100">
             {points.map((p) => (
@@ -46,7 +46,17 @@ export function AuthLayout({
             ))}
           </ul>
         </div>
-        
+
+        {/* зверюшки на десктопе живут в синей панели */}
+        <div className="relative flex flex-1 items-center justify-center py-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/mascots-login.webp"
+            alt=""
+            aria-hidden
+            className="w-[min(440px,92%)] max-w-none select-none drop-shadow-[0_18px_32px_rgba(0,20,35,0.35)]"
+          />
+        </div>
 
       </div>
 
@@ -61,7 +71,7 @@ export function AuthLayout({
 
           {/* на мобильном тигрёнок слева у края, в потоке — не перекрывает форму */}
           {showMascots && (
-            <div className="mb-1 flex justify-center sm:mb-2">
+            <div className="mb-1 flex justify-center sm:mb-2 lg:hidden">
               {/* три зверюшки по центру над формой */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
