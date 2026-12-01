@@ -29,17 +29,25 @@ type NotificationRow = {
 /** Уведомления поддержки из одного диалога показываем одной строкой. */
 function groupNotifications(
   items: { id: string; type: string; title: string | null; body: string; link: string | null; createdAt: Date; readAt: Date | null }[],
+  fallbackThreadId: string | null,
 ): NotificationRow[] {
+  // ссылки бывают двух видов: /support?thread=ID и старые /support — оба ведут в один диалог
+  const threadKeyOf = (link: string | null): string | null => {
+    if (!link) return null;
+    const matched = link.match(/[?&]thread=([^&]+)/);
+    if (matched) return matched[1];
+    return link.startsWith("/support") ? fallbackThreadId ?? "support" : null;
+  };
   const rows: NotificationRow[] = [];
   const byThread = new Map<string, NotificationRow>();
 
   for (const n of items) {
-    if (n.type !== "SUPPORT" || !n.link) {
+    const threadKey = n.type === "SUPPORT" ? threadKeyOf(n.link) : null;
+    if (n.type !== "SUPPORT" || !threadKey) {
       rows.push({ key: n.id, id: n.id, type: n.type, title: n.title, body: n.body, link: n.link, createdAt: n.createdAt, readAt: n.readAt, count: 1 });
       continue;
     }
 
-    const threadKey = n.link;
     const existing = byThread.get(threadKey);
     if (existing) {
       // items уже отсортированы по убыванию даты — первое сообщение самое свежее
@@ -59,16 +67,17 @@ function groupNotifications(
 export default async function NotificationsPage() {
   const user = await requireUser();
 
-  const [items, unread] = await Promise.all([
+  const [items, unread, latestThread] = await Promise.all([
     prisma.notification.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
+    prisma.supportThread.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, select: { id: true } }),
   ]);
 
-  const rows = groupNotifications(items);
+  const rows = groupNotifications(items, latestThread?.id ?? null);
   // считаем непрочитанные по строкам, а не по записям: чат — это одно уведомление
   const unreadRows = rows.filter((r) => !r.readAt).length;
 
