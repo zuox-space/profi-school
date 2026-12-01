@@ -130,7 +130,7 @@ export default async function TasksPage({
           }
         />
       ) : (
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
           {tasks.map((t) => {
             const approved = t.applications.filter((a) => a.status === "APPROVED" || a.status === "COMPLETED").length;
             const pending = t.applications.filter((a) => a.status === "PENDING").length;

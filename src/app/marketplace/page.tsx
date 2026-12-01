@@ -142,7 +142,7 @@ export default async function MarketplacePage({
       {awards.length === 0 ? (
         <EmptyState title="Ничего не нашли" text="Измените запрос или снимите фильтр «по карману»." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5">
         {awards.map((a) => {
           const affordable = isStudent && user.balance >= a.price;
           return (

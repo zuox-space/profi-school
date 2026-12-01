@@ -4,6 +4,9 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      screens: {
+        "3xl": "1920px",
+      },
       colors: {
         // Фирменные цвета ГБОУ Школа № 1298: #003D58 (основной), #008609 (акцент), белый.
         brand: {

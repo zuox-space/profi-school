@@ -59,9 +59,9 @@ export async function AppShell({
 
   return (
     <div className="min-h-screen bg-mist">
-      <div className="mx-auto flex min-h-screen w-full max-w-[1560px]">
+      <div className="flex min-h-screen w-full">
         {/* сайдбар */}
-        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-gradient-to-b from-brand-800 to-brand-900 px-3 py-5 md:flex">
+        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-gradient-to-b from-brand-800 to-brand-900 px-3 py-5 md:flex xl:w-[264px] 2xl:w-[280px]">
           <Link href="/dashboard" className="mb-5 block px-2">
             <BrandMark light />
           </Link>
@@ -239,7 +239,7 @@ export async function AppShell({
             </div>
 </header>
 
-          <main className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:pb-7 lg:pt-7">
+          <main className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:pb-7 lg:pt-7 xl:max-w-[1280px] 2xl:max-w-[1520px] 3xl:max-w-[1960px]">
             {user.mustChangePassword && (
               <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
                 <span className="font-semibold">Вы вошли с разовым паролем.</span>
